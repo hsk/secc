@@ -16,14 +16,15 @@ build N="1" C="43":
         gcc -s -Wl,-z,noexecstack -o p4dcc{{N}} main{{N}}.s
     fi
 
-build-upto-5-gen:
-    just build 1
-    just build 2
-    just build 3
-    just build 4
-    just build 5
+build-upto-5-gen C="43":
+    just build 1 {{C}}
+    just build 2 {{C}}
+    just build 3 {{C}}
+    just build 4 {{C}}
+    just build 5 {{C}}
 
-test-self-hosted: build-upto-5-gen
+test-self-hosted C="43":
+    just build-upto-5-gen {{C}}
     diff -u ./p4dcc2 ./p4dcc3
     diff -u ./p4dcc3 ./p4dcc4
     diff -u ./p4dcc4 ./p4dcc5
@@ -80,7 +81,7 @@ tests:
     just test all 43
 
 test-all C="43":
-    just test-self-hosted
+    just test-self-hosted {{C}}
     just test all {{C}} p4dcc
     just test all {{C}} p4dcc2
     just test all {{C}} p4dcc3
