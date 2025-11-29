@@ -315,6 +315,7 @@ struct Token* tokenize(char* src) {
         } else {
             char* buf = calloc(1024, sizeof(char));
             sprintf(buf, "unknown token char(%d)", c);
+            fatal_error(buf);
         }
         ++tok;
     }
@@ -483,13 +484,6 @@ void ast_append(struct AstNode* list, struct AstNode* item) {
     ++list->node_len;
 }
 
-struct AstNode* ast_new_int(int v) {
-    struct AstNode* e = ast_new(AST_INT_EXPR);
-    e->node_int_value = v;
-    e->ty = type_new(TY_INT);
-    return e;
-}
-
 struct AstNode* ast_new_unary_expr(int op, struct AstNode* operand) {
     struct AstNode* e = ast_new(AST_UNARY_EXPR);
     e->node_op = op;
@@ -529,6 +523,13 @@ struct AstNode* ast_new_assign_expr(int op, struct AstNode* lhs, struct AstNode*
     e->node_lhs = lhs;
     e->node_rhs = rhs;
     e->ty = lhs->ty;
+    return e;
+}
+
+struct AstNode* ast_new_int(int v) {
+    struct AstNode* e = ast_new(AST_INT_EXPR);
+    e->node_int_value = v;
+    e->ty = type_new(TY_INT);
     return e;
 }
 

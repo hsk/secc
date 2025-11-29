@@ -429,7 +429,7 @@ int type_alignof(struct Type* ty) {
 #define node_members   __n1
 #define node_params    __n1
 #define node_int_value __i
-#define node_index     __i
+#define node_idx       __i
 #define node_op        __i
 
 struct AstNode {
@@ -488,7 +488,7 @@ struct AstNode* ast_new_assign_expr(int op, struct AstNode* lhs, struct AstNode*
     return e;
 }
 
-struct AstNode* ast_new_int_lit(int v) {
+struct AstNode* ast_new_int(int v) {
     struct AstNode* e = ast_new(AST_INT_EXPR);
     e->node_int_value = v;
     e->ty = type_new(TY_INT);
@@ -678,11 +678,11 @@ struct AstNode* parse_primary_expr(struct Parser* p) {
     struct AstNode* e;
     char* buf;
     if (t->kind == TK_L_INT) {
-        return ast_new_int_lit(atoi(t->value));
+        return ast_new_int(atoi(t->value));
     } else if (t->kind == TK_L_STR) {
         int str_lit_index = register_str_lit(p, t->value);
         e = ast_new(AST_STR_EXPR);
-        e->node_index = str_lit_index;
+        e->node_idx = str_lit_index;
         return e;
     } else if (t->kind == TK_PAREN_L) {
         e = parse_expr(p);
@@ -713,7 +713,7 @@ struct AstNode* parse_primary_expr(struct Parser* p) {
 
         e = ast_new(AST_LVAR);
         e->name = name;
-        e->node_index = var_index;
+        e->node_idx = var_index;
         e->ty = p->locals[var_index].ty;
         return e;
     } else {
@@ -756,7 +756,7 @@ struct AstNode* parse_postfix_expr(struct Parser* p) {
             expect(p, TK_BRACKET_R);
 
             e = ast_new(AST_DEREF_EXPR);
-            idx = ast_new_binary_expr(TK_STAR, idx, ast_new_int_lit(type_sizeof(ret->ty->to)));
+            idx = ast_new_binary_expr(TK_STAR, idx, ast_new_int(type_sizeof(ret->ty->to)));
             idx->ty = type_new(TY_INT);
             ptr_expr = ast_new_binary_expr(TK_PLUS, ret, idx);
             ptr_expr->ty = ret->ty;
@@ -772,7 +772,7 @@ struct AstNode* parse_postfix_expr(struct Parser* p) {
             struct AstNode* ref_of_ret = ast_new(AST_REF_EXPR);
             ref_of_ret->__n1 = ret;
             ref_of_ret->ty = type_new_ptr(ret->ty);
-            ptr_expr = ast_new_binary_expr(TK_PLUS, ref_of_ret, ast_new_int_lit(type_offsetof(ret->ty, name)));
+            ptr_expr = ast_new_binary_expr(TK_PLUS, ref_of_ret, ast_new_int(type_offsetof(ret->ty, name)));
             ptr_expr->ty = ref_of_ret->ty;
             e->__n1 = ptr_expr;
             e->ty = type_member_typeof(ret->ty, name);
@@ -783,7 +783,7 @@ struct AstNode* parse_postfix_expr(struct Parser* p) {
             name = parse_ident(p);
 
             e = ast_new(AST_DEREF_EXPR);
-            ptr_expr = ast_new_binary_expr(TK_PLUS, ret, ast_new_int_lit(type_offsetof(ret->ty->to, name)));
+            ptr_expr = ast_new_binary_expr(TK_PLUS, ret, ast_new_int(type_offsetof(ret->ty->to, name)));
             ptr_expr->ty = ret->ty;
             e->__n1 = ptr_expr;
             e->ty = type_member_typeof(ret->ty->to, name);
@@ -853,7 +853,7 @@ struct AstNode* parse_prefix_expr(struct Parser* p) {
     if (op == TK_MINUS) {
         next_token(p);
         operand = parse_prefix_expr(p);
-        e = ast_new_binary_expr(op, ast_new_int_lit(0), operand);
+        e = ast_new_binary_expr(op, ast_new_int(0), operand);
         e->ty = type_new(TY_INT);
         return e;
     } else if (op == TK_NOT) {
@@ -881,7 +881,7 @@ struct AstNode* parse_prefix_expr(struct Parser* p) {
         expect(p, TK_PAREN_L);
         struct Type* ty = parse_type(p);
         expect(p, TK_PAREN_R);
-        return ast_new_int_lit(type_sizeof(ty));
+        return ast_new_int(type_sizeof(ty));
     }
     return parse_postfix_expr(p);
 }
@@ -913,12 +913,12 @@ struct AstNode* parse_additive_expr(struct Parser* p) {
             rhs = parse_multiplicative_expr(p);
             if (lhs->ty->kind == TY_PTR) {
                 result_type = lhs->ty;
-                rhs = ast_new_binary_expr(TK_STAR, rhs, ast_new_int_lit(type_sizeof(lhs->ty->to)));
+                rhs = ast_new_binary_expr(TK_STAR, rhs, ast_new_int(type_sizeof(lhs->ty->to)));
                 rhs->ty = type_new(TY_INT);
                 lhs = ast_new_binary_expr(op, lhs, rhs);
                 lhs->ty = result_type;
             } else if (rhs->ty->kind == TY_PTR) {
-                lhs = ast_new_binary_expr(TK_STAR, lhs, ast_new_int_lit(type_sizeof(rhs->ty->to)));
+                lhs = ast_new_binary_expr(TK_STAR, lhs, ast_new_int(type_sizeof(rhs->ty->to)));
                 lhs->ty = type_new(TY_INT);
                 lhs = ast_new_binary_expr(op, lhs, rhs);
                 lhs->ty = rhs->ty;
@@ -931,7 +931,7 @@ struct AstNode* parse_additive_expr(struct Parser* p) {
             rhs = parse_multiplicative_expr(p);
             if (lhs->ty->kind == TY_PTR) {
                 result_type = lhs->ty;
-                rhs = ast_new_binary_expr(TK_STAR, rhs, ast_new_int_lit(type_sizeof(lhs->ty->to)));
+                rhs = ast_new_binary_expr(TK_STAR, rhs, ast_new_int(type_sizeof(lhs->ty->to)));
                 rhs->ty = type_new(TY_INT);
                 lhs = ast_new_binary_expr(op, lhs, rhs);
                 lhs->ty = result_type;
@@ -1096,7 +1096,7 @@ struct AstNode* parse_for_stmt(struct Parser* p) {
     if (peek_token(p)->kind != TK_SEMICOLON) {
         cond = parse_expr(p);
     } else {
-        cond = ast_new_int_lit(1);
+        cond = ast_new_int(1);
     }
     expect(p, TK_SEMICOLON);
     if (peek_token(p)->kind != TK_PAREN_R) {
@@ -1165,7 +1165,7 @@ struct AstNode* parse_var_decl(struct Parser* p) {
     if (init) {
         struct AstNode* lhs = ast_new(AST_LVAR);
         lhs->name = name;
-        lhs->node_index = p->n_locals - 1;
+        lhs->node_idx = p->n_locals - 1;
         lhs->ty = ty;
         struct AstNode* assign = ast_new_assign_expr(TK_ASSIGN, lhs, init);
         assign->ty = ty;
@@ -1451,7 +1451,7 @@ void gen_str_lit_expr(struct CodeGen* g, struct AstNode* ast) {
     assert_ast_kind(ast, AST_STR_EXPR);
     printf("  # gen_str_lit_expr\n");
 
-    printf("  lea rax, [rip + .Lstr__%d]\n", ast->node_index);
+    printf("  lea rax, [rip + .Lstr__%d]\n", ast->node_idx);
     printf("  push rax\n");
 }
 
@@ -1715,7 +1715,7 @@ void gen_lvar(struct CodeGen* g, struct AstNode* ast, int gen_mode) {
     assert_ast_kind(ast, AST_LVAR);
     printf("  # gen_lvar\n");
 
-    int offset = 8 + ast->node_index * 8;
+    int offset = 8 + ast->node_idx * 8;
     printf("  mov rax, rbp\n");
     printf("  sub rax, %d\n", offset);
     printf("  push rax\n");
@@ -1887,7 +1887,7 @@ void gen(struct CodeGen* g, struct Program* prog) {
 
     printf(".globl main\n\n");
 
-    assert_ast_kind(prog->funcs, AST_PROGRAM);
+
     struct AstNode* func = prog->funcs->node_next;
     while (func) {
         gen_func(g, func);

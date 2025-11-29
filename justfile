@@ -38,6 +38,47 @@ test TESTCASE="all" C="43" $BIN="p4dcc":
         bash tests/run.sh {{TESTCASE}}
     fi
 
+tests:
+    just test all 01
+    just test all 03
+    just test all 04
+    just test all 05
+    just test all 06
+    just test all 08
+    just test all 09
+    just test all 10
+    just test all 11
+    just test all 13
+    just test all 14
+    just test all 15
+    just test all 16
+    just test all 17
+    just test all 19
+    just test all 20
+    just test all 21
+    just test all 22
+    just test all 23
+    just test all 24
+    just test all 25
+    just test all 26
+    just test all 27
+    just test all 28
+    just test all 29
+    just test all 30
+    just test all 31
+    just test all 32
+    just test all 33
+    just test all 34
+    just test all 35
+    just test all 36
+    just test all 37
+    just test all 38
+    just test all 39
+    just test all 40
+    just test all 41
+    just test all 42
+    just test all 43
+
 test-all C="43":
     just test-self-hosted
     just test all {{C}} p4dcc

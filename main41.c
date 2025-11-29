@@ -456,7 +456,11 @@ int type_alignof(struct Type* ty) {
 #define AST_UNARY_EXPR         28
 #define AST_VAR_DECL           29
 
+#define node_next      next
+#define node_last      last
+#define node_else      __n3
 #define node_body      __n4
+#define node_members   __n1
 #define node_params    __n1
 #define node_int_value __i
 #define node_index     __i
@@ -473,6 +477,10 @@ struct AstNode {
     struct AstNode* __n2;
     struct AstNode* __n3;
     struct AstNode* __n4;
+};
+
+struct Program {
+    struct AstNode* funcs;
     char** str_literals;
 };
 
@@ -487,7 +495,7 @@ struct AstNode* ast_new_list(int kind) {
         fatal_error("ast_new_list: non-list ast");
     }
     struct AstNode* ast = ast_new(kind);
-    ast->last = ast;
+    ast->node_last = ast;
     return ast;
 }
 
@@ -514,7 +522,7 @@ struct AstNode* ast_new_assign_expr(int op, struct AstNode* lhs, struct AstNode*
     return e;
 }
 
-struct AstNode* ast_new_int_lit(int v) {
+struct AstNode* ast_new_int(int v) {
     struct AstNode* e = ast_new(AST_INT_EXPR);
     e->node_int_value = v;
     e->ty = type_new(TY_INT);
@@ -526,7 +534,7 @@ int type_sizeof_struct(struct Type* ty) {
     int struct_align = 0;
     int padding;
 
-    struct AstNode* member = ty->struct_def->__n4->next;
+    struct AstNode* member = ty->struct_def->node_members->node_next;
     while (member) {
         int size = type_sizeof(member->ty);
         int align = type_alignof(member->ty);
@@ -540,7 +548,7 @@ int type_sizeof_struct(struct Type* ty) {
             struct_align = align;
         }
 
-        member = member->next;
+        member = member->node_next;
     }
     if (next_offset % struct_align != 0) {
         padding = struct_align - next_offset % struct_align;
@@ -552,7 +560,7 @@ int type_sizeof_struct(struct Type* ty) {
 int type_alignof_struct(struct Type* ty) {
     int struct_align = 0;
 
-    struct AstNode* member = ty->struct_def->__n4->next;
+    struct AstNode* member = ty->struct_def->node_members->node_next;
     while (member) {
         int align = type_alignof(member->ty);
 
@@ -560,7 +568,7 @@ int type_alignof_struct(struct Type* ty) {
             struct_align = align;
         }
 
-        member = member->next;
+        member = member->node_next;
     }
     return struct_align;
 }
@@ -572,7 +580,7 @@ int type_offsetof(struct Type* ty, char* name) {
 
     int next_offset = 0;
 
-    struct AstNode* member = ty->struct_def->__n4->next;
+    struct AstNode* member = ty->struct_def->node_members->node_next;
     while (member) {
         int size = type_sizeof(member->ty);
         int align = type_alignof(member->ty);
@@ -586,7 +594,7 @@ int type_offsetof(struct Type* ty, char* name) {
         }
         next_offset += size;
 
-        member = member->next;
+        member = member->node_next;
     }
 
     fatal_error("type_offsetof: member not found");
@@ -597,12 +605,12 @@ struct Type* type_member_typeof(struct Type* ty, char* name) {
         fatal_error("type_offsetof: type is not a struct");
     }
 
-    struct AstNode* member = ty->struct_def->__n4->next;
+    struct AstNode* member = ty->struct_def->node_members->node_next;
     while (member) {
         if (strcmp(member->name, name) == 0) {
             return member->ty;
         }
-        member = member->next;
+        member = member->node_next;
     }
 
     fatal_error("type_offsetof: member not found");
@@ -704,7 +712,7 @@ struct AstNode* parse_primary_expr(struct Parser* p) {
     struct AstNode* e;
     char* buf;
     if (t->kind == TK_L_INT) {
-        return ast_new_int_lit(atoi(t->value));
+        return ast_new_int(atoi(t->value));
     } else if (t->kind == TK_L_STR) {
         int str_lit_index = register_str_lit(p, t->value);
         e = ast_new(AST_STR_EXPR);
@@ -753,8 +761,8 @@ struct AstNode* parse_arg_list(struct Parser* p) {
     struct AstNode* list = ast_new_list(AST_ARG_LIST);
     while (peek_token(p)->kind != TK_PAREN_R) {
         struct AstNode* arg = parse_expr(p);
-        list->last->next = arg;
-        list->last = arg;
+        list->node_last->node_next = arg;
+        list->node_last = arg;
         int tk = peek_token(p)->kind;
         if (tk == TK_COMMA) {
             next_token(p);
@@ -889,7 +897,7 @@ struct AstNode* parse_prefix_expr(struct Parser* p) {
     if (op == TK_MINUS) {
         next_token(p);
         operand = parse_prefix_expr(p);
-        e = ast_new_binary_expr(op, ast_new_int_lit(0), operand);
+        e = ast_new_binary_expr(op, ast_new_int(0), operand);
         e->ty = type_new(TY_INT);
         return e;
     } else if (op == TK_NOT) {
@@ -917,7 +925,7 @@ struct AstNode* parse_prefix_expr(struct Parser* p) {
         expect(p, TK_PAREN_L);
         struct Type* ty = parse_type(p);
         expect(p, TK_PAREN_R);
-        return ast_new_int_lit(type_sizeof(ty));
+        return ast_new_int(type_sizeof(ty));
     }
     return parse_postfix_expr(p);
 }
@@ -1098,7 +1106,7 @@ struct AstNode* parse_if_stmt(struct Parser* p) {
     struct AstNode* stmt = ast_new(AST_IF_STMT);
     stmt->__n1 = cond;
     stmt->__n4 = then_body;
-    stmt->__n2 = else_body;
+    stmt->node_else = else_body;
     return stmt;
 }
 
@@ -1115,7 +1123,7 @@ struct AstNode* parse_for_stmt(struct Parser* p) {
     if (peek_token(p)->kind != TK_SEMICOLON) {
         cond = parse_expr(p);
     } else {
-        cond = ast_new_int_lit(1);
+        cond = ast_new_int(1);
     }
     expect(p, TK_SEMICOLON);
     if (peek_token(p)->kind != TK_PAREN_R) {
@@ -1209,8 +1217,8 @@ struct AstNode* parse_block_stmt(struct Parser* p) {
     expect(p, TK_BRACE_L);
     while (peek_token(p)->kind != TK_BRACE_R) {
         struct AstNode* stmt = parse_stmt(p);
-        list->last->next = stmt;
-        list->last = stmt;
+        list->node_last->node_next = stmt;
+        list->node_last = stmt;
     }
     expect(p, TK_BRACE_R);
     return list;
@@ -1245,12 +1253,12 @@ void enter_func(struct Parser* p) {
 }
 
 void register_params(struct Parser* p, struct AstNode* params) {
-    struct AstNode* param = params->next;
+    struct AstNode* param = params->node_next;
     while (param) {
         p->locals[p->n_locals].name = param->name;
         p->locals[p->n_locals].ty = param->ty;
         p->n_locals += 1;
-        param = param->next;
+        param = param->node_next;
     }
 }
 
@@ -1276,8 +1284,8 @@ struct AstNode* parse_param_list(struct Parser* p) {
     struct AstNode* list = ast_new_list(AST_PARAM_LIST);
     while (peek_token(p)->kind != TK_PAREN_R) {
         struct AstNode* param = parse_param(p);
-        list->last->next = param;
-        list->last = param;
+        list->node_last->node_next = param;
+        list->node_last = param;
         int tk = peek_token(p)->kind;
         if (tk == TK_COMMA) {
             next_token(p);
@@ -1324,8 +1332,8 @@ struct AstNode* parse_struct_members(struct Parser* p) {
     struct AstNode* list = ast_new_list(AST_STRUCT_MEMBER_LIST);
     while (peek_token(p)->kind != TK_BRACE_R) {
         struct AstNode* member = parse_struct_member(p);
-        list->last->next = member;
-        list->last = member;
+        list->node_last->node_next = member;
+        list->node_last = member;
     }
     return list;
 }
@@ -1354,7 +1362,7 @@ struct AstNode* parse_struct_decl_or_def(struct Parser* p) {
         next_token(p);
         return ast_new(AST_STRUCT_DECL);
     }
-    if (p->structs[struct_index].__n4) {
+    if (p->structs[struct_index].node_members) {
         char* buf = calloc(1024, sizeof(char));
         sprintf(buf, "parse_struct_decl_or_def: struct %s redefined", name);
         fatal_error(buf);
@@ -1363,7 +1371,7 @@ struct AstNode* parse_struct_decl_or_def(struct Parser* p) {
     struct AstNode* members = parse_struct_members(p);
     expect(p, TK_BRACE_R);
     expect(p, TK_SEMICOLON);
-    p->structs[struct_index].__n4 = members;
+    p->structs[struct_index].node_members = members;
     return p->structs + struct_index;
 }
 
@@ -1375,15 +1383,20 @@ struct AstNode* parse_toplevel(struct Parser* p) {
     }
 }
 
-struct AstNode* parse(struct Parser* p) {
+struct Program* parse(struct Parser* p) {
     struct AstNode* list = ast_new_list(AST_PROGRAM);
     while (eof(p)) {
         struct AstNode* n = parse_toplevel(p);
-        list->last->next = n;
-        list->last = n;
+        if (n->kind != AST_FUNC_DEF) {
+            continue;
+        }
+        list->node_last->node_next = n;
+        list->node_last = n;
     }
-    list->str_literals = p->str_literals;
-    return list;
+    struct Program* prog = calloc(1, sizeof(struct Program));
+    prog->funcs = list;
+    prog->str_literals = p->str_literals;
+    return prog;
 }
 
 #define GEN_LVAL 0
@@ -1424,7 +1437,7 @@ void gen_func_prologue(struct CodeGen* g, struct AstNode* ast) {
     printf("  push rbp\n");
     printf("  mov rbp, rsp\n");
     int param_index = 0;
-    struct AstNode* param = ast->node_params->next;
+    struct AstNode* param = ast->node_params->node_next;
     while (param) {
         if (param_index == 0) {
             printf("  push rdi\n");
@@ -1442,7 +1455,7 @@ void gen_func_prologue(struct CodeGen* g, struct AstNode* ast) {
             fatal_error("gen_func_prologue: too many params");
         }
         param_index += 1;
-        param = param->next;
+        param = param->node_next;
     }
     printf("  sub rsp, %d\n", 8 * LVAR_MAX);
 }
@@ -1714,12 +1727,12 @@ void gen_func_call(struct CodeGen* g, struct AstNode* ast) {
 
     char* func_name = ast->name;
     struct AstNode* args = ast->__n1;
-    struct AstNode* arg = args->next;
+    struct AstNode* arg = args->node_next;
     int n_args = 0;
     while (arg) {
         n_args += 1;
         gen_expr(g, arg, GEN_RVAL);
-        arg = arg->next;
+        arg = arg->node_next;
     }
     int i;
     for (i = n_args - 1; i >= 0; i = i - 1) {
@@ -1826,8 +1839,8 @@ void gen_if_stmt(struct CodeGen* g, struct AstNode* ast) {
     gen_stmt(g, ast->__n4);
     printf("  jmp .Lend%d\n", label);
     printf(".Lelse%d:\n", label);
-    if (ast->__n2) {
-        gen_stmt(g, ast->__n2);
+    if (ast->node_else) {
+        gen_stmt(g, ast->node_else);
     }
     printf(".Lend%d:\n", label);
 }
@@ -1887,10 +1900,10 @@ void gen_var_decl(struct CodeGen* g, struct AstNode* ast) {
 
 void gen_block_stmt(struct CodeGen* g, struct AstNode* ast) {
     assert_ast_kind(ast, AST_BLOCK);
-    struct AstNode* stmt = ast->next;
+    struct AstNode* stmt = ast->node_next;
     while (stmt) {
         gen_stmt(g, stmt);
-        stmt = stmt->next;
+        stmt = stmt->node_next;
     }
 }
 
@@ -1928,25 +1941,22 @@ void gen_func(struct CodeGen* g, struct AstNode* ast) {
     printf("\n");
 }
 
-void gen(struct CodeGen* g, struct AstNode* ast) {
-    assert_ast_kind(ast, AST_PROGRAM);
-
+void gen(struct CodeGen* g, struct Program* prog) {
     printf(".intel_syntax noprefix\n\n");
 
     int idx = 0;
-    for (idx = 0; ast->str_literals[idx]; idx += 1) {
+    for (idx = 0; prog->str_literals[idx]; idx += 1) {
         printf(".Lstr__%d:\n", idx + 1);
-        printf("  .string \"%s\"\n\n", ast->str_literals[idx]);
+        printf("  .string \"%s\"\n\n", prog->str_literals[idx]);
     }
 
     printf(".globl main\n\n");
 
-    struct AstNode* func = ast->next;
+    assert_ast_kind(prog->funcs, AST_PROGRAM);
+    struct AstNode* func = prog->funcs->node_next;
     while (func) {
-        if (func->kind == AST_FUNC_DEF) {
-            gen_func(g, func);
-        }
-        func = func->next;
+        gen_func(g, func);
+        func = func->node_next;
     }
 }
 
@@ -1956,10 +1966,10 @@ int main() {
     struct Token* tokens = tokenize(source, source_len);
 
     struct Parser* parser = parser_new(tokens);
-    struct AstNode* ast = parse(parser);
+    struct Program* prog = parse(parser);
 
     struct CodeGen* code_generator = codegen_new();
-    gen(code_generator, ast);
+    gen(code_generator, prog);
 
     return 0;
 }
