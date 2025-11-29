@@ -230,6 +230,8 @@ TOKEN* tokenize(char* src, int len) {
                 tok->kind = TK_K_SIZEOF;
             } else if (strstr(src + start, "struct") == src + start) {
                 tok->kind = TK_K_STRUCT;
+            } else if (strstr(src + start, "void") == src + start) {
+                tok->kind = TK_K_VOID;
             } else {
                 tok->kind = TK_IDENT;
                 tok->value = calloc(pos - start + 1, sizeof(char));
@@ -251,18 +253,29 @@ TOKEN* tokenize(char* src, int len) {
 #define TY_INT     2
 #define TY_LONG    3
 #define TY_VOID    4
-#define TY_STRUCT  5
-#define TY_ARR     6
-#define TY_PTR     7
+#define TY_PTR     5
+#define TY_STRUCT  6
 
 typedef struct Type {
     int kind;
+    struct Type* to;
 } TYPE;
 
 TYPE* type_new(int kind) {
     TYPE* ty = calloc(1, sizeof(TYPE));
     ty->kind = kind;
     return ty;
+}
+
+TYPE* type_new_ptr(TYPE* to) {
+    TYPE* ty = calloc(1, sizeof(TYPE));
+    ty->kind = TY_PTR;
+    ty->to = to;
+    return ty;
+}
+
+int type_is_valid_for_var(TYPE* ty) {
+    return ty->kind != TY_VOID;
 }
 
 #define AST_UNKNOWN       0
@@ -302,7 +315,7 @@ typedef struct AstNode {
     struct AstNode* expr2;
     struct AstNode* expr3;
     int op;
-    TYPE* var_ty;
+    TYPE* ty;
     int var_index;
     struct AstNode* node1;
     struct AstNode* node2;
@@ -650,7 +663,7 @@ AST* parse_continue_stmt(PARSER* p) {
 }
 
 int is_type_token(int token_kind) {
-    return token_kind == TK_K_INT;
+    return token_kind == TK_K_INT || token_kind == TK_K_LONG || token_kind == TK_K_CHAR || token_kind == TK_K_VOID;
 }
 
 TYPE* parse_type(PARSER* p) {
@@ -658,16 +671,37 @@ TYPE* parse_type(PARSER* p) {
     if (!is_type_token(t->kind)) {
         fatal_error("parse_type: unknown type");
     }
-    TYPE* ty = type_new(TK_K_INT);
+    TYPE* ty = type_new(TY_UNKNOWN);
+    if (t->kind == TK_K_INT) {
+        ty->kind = TY_INT;
+    } else if (t->kind == TK_K_LONG) {
+        ty->kind = TY_LONG;
+    } else if (t->kind == TK_K_CHAR) {
+        ty->kind = TY_CHAR;
+    } else if (t->kind == TK_K_VOID) {
+        ty->kind = TY_VOID;
+    }
+    while (1) {
+        TOKEN* t2 = peek_token(p);
+        if (t2->kind == TK_STAR) {
+            next_token(p);
+            ty = type_new_ptr(ty);
+        } else {
+            break;
+        }
+    }
     return ty;
 }
 
 AST* parse_var_decl(PARSER* p) {
     TYPE* ty = parse_type(p);
+    if (!type_is_valid_for_var(ty)) {
+        fatal_error("parse_var_decl: invalid type for variable");
+    }
     char* name = parse_ident(p);
     AST* decl = ast_new(AST_VAR_DECL);
     expect(p, TK_SEMICOLON);
-    decl->var_ty = ty;
+    decl->ty = ty;
     decl->name = name;
 
     if (parse_find_lvar(p, name) != -1) {
@@ -738,9 +772,12 @@ void parse_register_params(PARSER* p, AST* params) {
 
 AST* parse_param(PARSER* p) {
     TYPE* ty = parse_type(p);
+    if (!type_is_valid_for_var(ty)) {
+        fatal_error("parse_param: invalid type for variable");
+    }
     char* name = parse_ident(p);
     AST* param = ast_new(AST_PARAM);
-    param->var_ty = ty;
+    param->ty = ty;
     param->name = name;
     return param;
 }
@@ -775,6 +812,7 @@ AST* parse_func_decl_or_def(PARSER* p) {
     parse_register_params(p, params);
     AST* body = parse_block_stmt(p);
     AST* func = ast_new(AST_FUNC_DEF);
+    func->ty = ty;
     func->name = name->value;
     func->func_params = params;
     func->func_body = body;
