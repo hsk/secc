@@ -417,6 +417,7 @@ int type_alignof(struct Type* ty) {
 
 #define node_next      next
 #define node_last      last
+#define node_expr      __n1
 #define node_lhs       __n1
 #define node_rhs       __n2
 #define node_operand   __n1
@@ -428,6 +429,7 @@ int type_alignof(struct Type* ty) {
 #define node_body      __n4
 #define node_members   __n1
 #define node_params    __n1
+#define node_args      __n1
 #define node_int_value __i
 #define node_idx       __i
 #define node_op        __i
@@ -597,8 +599,8 @@ struct Func {
 struct Parser {
     struct Token* tokens;
     int pos;
-    struct LVar* locals;
-    int n_locals;
+    struct LVar* lvars;
+    int n_lvars;
     struct Func* funcs;
     int n_funcs;
     struct AstNode* structs;
@@ -642,8 +644,8 @@ struct Token* expect(struct Parser* p, int expected) {
 
 int find_lvar(struct Parser* p, char* name) {
     int i;
-    for (i = 0; i < p->n_locals; i += 1) {
-        if (strcmp(p->locals[i].name, name) == 0) {
+    for (i = 0; i < p->n_lvars; i += 1) {
+        if (strcmp(p->lvars[i].name, name) == 0) {
             return i;
         }
     }
@@ -714,7 +716,7 @@ struct AstNode* parse_primary_expr(struct Parser* p) {
         e = ast_new(AST_LVAR);
         e->name = name;
         e->node_idx = var_index;
-        e->ty = p->locals[var_index].ty;
+        e->ty = p->lvars[var_index].ty;
         return e;
     } else {
         buf = calloc(1024, sizeof(char));
@@ -749,7 +751,7 @@ struct AstNode* parse_postfix_expr(struct Parser* p) {
             next_token(p);
             struct AstNode* args = parse_arg_list(p);
             expect(p, TK_PAREN_R);
-            ret->__n1 = args;
+            ret->node_args = args;
         } else if (tk == TK_BRACKET_L) {
             next_token(p);
             struct AstNode* idx = parse_expr(p);
@@ -760,7 +762,7 @@ struct AstNode* parse_postfix_expr(struct Parser* p) {
             idx->ty = type_new(TY_INT);
             ptr_expr = ast_new_binary_expr(TK_PLUS, ret, idx);
             ptr_expr->ty = ret->ty;
-            e->__n1 = ptr_expr;
+            e->node_operand = ptr_expr;
             e->ty = ret->ty->to;
 
             ret = e;
@@ -770,11 +772,11 @@ struct AstNode* parse_postfix_expr(struct Parser* p) {
 
             e = ast_new(AST_DEREF_EXPR);
             struct AstNode* ref_of_ret = ast_new(AST_REF_EXPR);
-            ref_of_ret->__n1 = ret;
+            ref_of_ret->node_operand = ret;
             ref_of_ret->ty = type_new_ptr(ret->ty);
             ptr_expr = ast_new_binary_expr(TK_PLUS, ref_of_ret, ast_new_int(type_offsetof(ret->ty, name)));
             ptr_expr->ty = ref_of_ret->ty;
-            e->__n1 = ptr_expr;
+            e->node_operand = ptr_expr;
             e->ty = type_member_typeof(ret->ty, name);
 
             ret = e;
@@ -785,7 +787,7 @@ struct AstNode* parse_postfix_expr(struct Parser* p) {
             e = ast_new(AST_DEREF_EXPR);
             ptr_expr = ast_new_binary_expr(TK_PLUS, ret, ast_new_int(type_offsetof(ret->ty->to, name)));
             ptr_expr->ty = ret->ty;
-            e->__n1 = ptr_expr;
+            e->node_operand = ptr_expr;
             e->ty = type_member_typeof(ret->ty->to, name);
 
             ret = e;
@@ -1060,7 +1062,7 @@ struct AstNode* parse_return_stmt(struct Parser* p) {
     expect(p, TK_SEMICOLON);
 
     struct AstNode* ret = ast_new(AST_RETURN_STMT);
-    ret->__n1 = expr;
+    ret->node_expr = expr;
     return ret;
 }
 
@@ -1157,20 +1159,20 @@ struct AstNode* parse_var_decl(struct Parser* p) {
         sprintf(buf, "parse_var_decl: %s redeclared", name);
         fatal_error(buf);
     }
-    p->locals[p->n_locals].name = name;
-    p->locals[p->n_locals].ty = ty;
-    p->n_locals += 1;
+    p->lvars[p->n_lvars].name = name;
+    p->lvars[p->n_lvars].ty = ty;
+    p->n_lvars += 1;
 
     struct AstNode* ret;
     if (init) {
         struct AstNode* lhs = ast_new(AST_LVAR);
         lhs->name = name;
-        lhs->node_idx = p->n_locals - 1;
+        lhs->node_idx = p->n_lvars - 1;
         lhs->ty = ty;
         struct AstNode* assign = ast_new_assign_expr(TK_ASSIGN, lhs, init);
         assign->ty = ty;
         ret = ast_new(AST_EXPR_STMT);
-        ret->__n1 = assign;
+        ret->node_expr = assign;
     } else {
         ret = ast_new(AST_VAR_DECL);
     }
@@ -1181,7 +1183,7 @@ struct AstNode* parse_expr_stmt(struct Parser* p) {
     struct AstNode* e = parse_expr(p);
     expect(p, TK_SEMICOLON);
     struct AstNode* stmt = ast_new(AST_EXPR_STMT);
-    stmt->__n1 = e;
+    stmt->node_expr = e;
     return stmt;
 }
 
@@ -1221,16 +1223,16 @@ struct AstNode* parse_stmt(struct Parser* p) {
 }
 
 void enter_func(struct Parser* p) {
-    p->locals = calloc(LVAR_MAX, sizeof(struct LVar));
-    p->n_locals = 0;
+    p->lvars = calloc(LVAR_MAX, sizeof(struct LVar));
+    p->n_lvars = 0;
 }
 
 void register_params(struct Parser* p, struct AstNode* params) {
     struct AstNode* param = params->node_next;
     while (param) {
-        p->locals[p->n_locals].name = param->name;
-        p->locals[p->n_locals].ty = param->ty;
-        p->n_locals += 1;
+        p->lvars[p->n_lvars].name = param->name;
+        p->lvars[p->n_lvars].ty = param->ty;
+        p->n_lvars += 1;
         param = param->node_next;
     }
 }
@@ -1661,7 +1663,7 @@ void gen_func_call(struct CodeGen* g, struct AstNode* ast) {
     printf("  # gen_func_call\n");
 
     char* func_name = ast->name;
-    struct AstNode* args = ast->__n1;
+    struct AstNode* args = ast->node_args;
     struct AstNode* arg = args->node_next;
     int n_args = 0;
     while (arg) {
@@ -1754,8 +1756,8 @@ void gen_return_stmt(struct CodeGen* g, struct AstNode* ast) {
     assert_ast_kind(ast, AST_RETURN_STMT);
     printf("  # gen_return_stmt\n");
 
-    if (ast->__n1) {
-        gen_expr(g, ast->__n1, GEN_RVAL);
+    if (ast->node_expr) {
+        gen_expr(g, ast->node_expr, GEN_RVAL);
         printf("  pop rax\n");
     }
     gen_func_epilogue(g, ast);
@@ -1826,7 +1828,7 @@ void gen_continue_stmt(struct CodeGen* g, struct AstNode* ast) {
 }
 
 void gen_expr_stmt(struct CodeGen* g, struct AstNode* ast) {
-    gen_expr(g, ast->__n1, GEN_RVAL);
+    gen_expr(g, ast->node_expr, GEN_RVAL);
     printf("  pop rax\n");
 }
 

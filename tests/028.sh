@@ -62,7 +62,7 @@ struct Parser {
     struct Token* tokens;
     int pos;
     struct LVar* locals;
-    int n_locals;
+    int n_lvars;
     struct Func* funcs;
     int n_funcs;
     char** str_literals;

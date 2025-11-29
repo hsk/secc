@@ -215,6 +215,10 @@ struct Token* tokenize(char* src, int len) {
 
 #define node_next      next
 #define node_last      last
+#define node_expr      __n1
+#define node_lhs       __n1
+#define node_rhs       __n2
+#define node_operand   __n1
 #define node_body      __n3
 #define node_int_value __i
 #define node_index     __i
@@ -253,15 +257,15 @@ struct AstNode* ast_new_list(int kind) {
 struct AstNode* ast_new_unary_expr(int op, struct AstNode* operand) {
     struct AstNode* e = ast_new(AST_UNARY_EXPR);
     e->node_op = op;
-    e->__n1 = operand;
+    e->node_operand = operand;
     return e;
 }
 
 struct AstNode* ast_new_binary_expr(int op, struct AstNode* lhs, struct AstNode* rhs) {
     struct AstNode* e = ast_new(AST_BINARY_EXPR);
     e->node_op = op;
-    e->__n1 = lhs;
-    e->__n2 = rhs;
+    e->node_lhs = lhs;
+    e->node_rhs = rhs;
     return e;
 }
 
@@ -374,7 +378,7 @@ struct AstNode* parse_return_stmt(struct Parser* p) {
     expect(p, TK_SEMICOLON);
 
     struct AstNode* ret = ast_new(AST_RETURN_STMT);
-    ret->__n1 = expr;
+    ret->node_expr = expr;
     return ret;
 }
 
@@ -463,8 +467,8 @@ void gen_unary_expr(struct CodeGen* g, struct AstNode* ast) {
 }
 
 void gen_binary_expr(struct CodeGen* g, struct AstNode* ast) {
-    gen_expr(g, ast->__n1);
-    gen_expr(g, ast->__n2);
+    gen_expr(g, ast->node_lhs);
+    gen_expr(g, ast->node_rhs);
     printf("  pop rdi\n");
     printf("  pop rax\n");
     if (ast->node_op == TK_PLUS) {
@@ -503,7 +507,7 @@ void gen_expr(struct CodeGen* g, struct AstNode* ast) {
 
 void gen_return_stmt(struct CodeGen* g, struct AstNode* ast) {
     assert_ast_kind(ast, AST_RETURN_STMT);
-    gen_expr(g, ast->__n1);
+    gen_expr(g, ast->node_expr);
     printf("  pop rax\n");
     printf("  ret\n");
 }

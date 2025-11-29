@@ -215,9 +215,10 @@ struct Token* tokenize(char* src, int len) {
 
 #define node_next      next
 #define node_last      last
-#define node_body      __n1
+#define node_expr      __n1
 #define node_lhs       __n1
 #define node_rhs       __n2
+#define node_body      __n1
 #define node_int_value __i
 #define node_op        __i
 
@@ -354,7 +355,7 @@ struct AstNode* parse_return_stmt(struct Parser* p) {
     expect(p, TK_SEMICOLON);
 
     struct AstNode* ret = ast_new(AST_RETURN_STMT);
-    ret->node_lhs = expr;
+    ret->node_expr = expr;
     return ret;
 }
 
@@ -483,7 +484,7 @@ void gen_expr(struct CodeGen* g, struct AstNode* ast) {
 
 void gen_return_stmt(struct CodeGen* g, struct AstNode* ast) {
     assert_ast_kind(ast, AST_RETURN_STMT);
-    gen_expr(g, ast->node_lhs);
+    gen_expr(g, ast->node_expr);
     printf("  pop rax\n");
     printf("  ret\n");
 }
