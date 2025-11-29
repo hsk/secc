@@ -265,6 +265,7 @@ TYPE* type_new(int kind) {
 #define AST_UNARY_EXPR    16
 #define AST_VAR_DECL      17
 
+#define node_body      __n1
 #define node_int_value __i
 #define node_index     __i
 #define node_op        __i
@@ -276,7 +277,6 @@ typedef struct AstNode {
     struct AstNode* last;
     char* name;
     TYPE* var_ty;
-    struct AstNode* func_body;
     struct AstNode* __n1;
     struct AstNode* __n2;
     struct AstNode* __n3;
@@ -653,7 +653,7 @@ AST* parse_func_decl_or_def(PARSER* p) {
         AST* body = parse_block_stmt(p);
         AST* func = ast_new(AST_FUNC_DEF);
         func->name = name->value;
-        func->func_body = body;
+        func->node_body = body;
         return func;
     } else {
         fatal_error("parse_func_decl_or_def: expect type");
@@ -935,7 +935,7 @@ void gen_stmt(CODEGEN* g, AST* ast) {
 void gen_func(CODEGEN* g, AST* ast) {
     assert_ast_kind(ast, AST_FUNC_DEF);
     gen_func_prologue(g, ast);
-    gen_stmt(g, ast->func_body);
+    gen_stmt(g, ast->node_body);
     gen_func_epilogue(g, ast);
 }
 

@@ -403,6 +403,8 @@ int type_ptr_shift_width(TYPE* ty) {
 #define AST_UNARY_EXPR         32
 #define AST_VAR_DECL           34
 
+#define node_body      __n4
+#define node_params    __n1
 #define node_int_value __i
 #define node_index     __i
 #define node_op        __i
@@ -414,8 +416,6 @@ typedef struct AstNode {
     struct AstNode* last;
     char* name;
     TYPE* ty;
-    struct AstNode* func_params;
-    struct AstNode* func_body;
     struct AstNode* __n1;
     struct AstNode* __n2;
     struct AstNode* __n3;
@@ -1068,8 +1068,8 @@ AST* parse_func_decl_or_def(PARSER* p) {
     AST* func = ast_new(AST_FUNC_DEF);
     func->ty = ty;
     func->name = name;
-    func->func_params = params;
-    func->func_body = body;
+    func->node_params = params;
+    func->node_body = body;
     return func;
 }
 
@@ -1130,7 +1130,7 @@ void gen_func_prologue(CODEGEN* g, AST* ast) {
     printf("  push rbp\n");
     printf("  mov rbp, rsp\n");
     int param_index = 0;
-    AST* param = ast->func_params->next;
+    AST* param = ast->node_params->next;
     while (param) {
         if (param_index == 0) {
             printf("  push rdi\n");
@@ -1466,7 +1466,7 @@ void gen_func(CODEGEN* g, AST* ast) {
     printf("%s:\n", ast->name);
 
     gen_func_prologue(g, ast);
-    gen_stmt(g, ast->func_body);
+    gen_stmt(g, ast->node_body);
     gen_func_epilogue(g, ast);
     printf("\n");
 }

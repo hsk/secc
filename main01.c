@@ -174,6 +174,7 @@ TOKEN* tokenize(char* src, int len) {
 #define AST_RETURN_STMT  6
 #define AST_INT_EXPR     7
 
+#define node_body      __n1
 #define node_int_value __i
 
 typedef struct AstNode {
@@ -182,7 +183,6 @@ typedef struct AstNode {
     struct AstNode* next;
     struct AstNode* last;
     TOKEN* func_name;
-    struct AstNode* func_body;
     struct AstNode* __n1;
 } AST;
 
@@ -288,7 +288,7 @@ AST* parse_func_decl_or_def(PARSER* p) {
         AST* func = calloc(1, sizeof(AST));
         func->kind = AST_FUNC_DEF;
         func->func_name = name;
-        func->func_body = body;
+        func->node_body = body;
         return func;
     } else {
         fatal_error("parse_func_decl_or_def: expect type");
@@ -357,7 +357,7 @@ void gen_stmt(CODE_GENERATOR* g, AST* ast) {
 
 void gen_func(CODE_GENERATOR* g, AST* ast) {
     assert_ast_kind(ast, AST_FUNC_DEF);
-    gen_stmt(g, ast->func_body);
+    gen_stmt(g, ast->node_body);
     printf("  ret\n");
 }
 
