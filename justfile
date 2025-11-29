@@ -2,7 +2,7 @@ CFLAGS := "-Wno-builtin-declaration-mismatch"
 
 all: build
 
-build N="1" C="42":
+build N="1" C="43":
     #!/usr/bin/env bash
     if [[ {{N}} = 1 ]]; then
         gcc -g -O0 -o p4dcc main{{C}}.c {{CFLAGS}}
@@ -32,21 +32,21 @@ test TESTCASE="all" C="43" $BIN="p4dcc":
     #!/usr/bin/env bash
     if [[ {{TESTCASE}} = all ]]; then
         just build 1 {{C}}
-        bash tests/all.sh
+        bash tests/all.sh {{C}}
     else
         just build 1 {{C}}
         bash tests/run.sh {{TESTCASE}}
     fi
 
-test-all:
+test-all C="43":
     just test-self-hosted
-    just test all p4dcc
-    just test all p4dcc2
-    just test all p4dcc3
-    just test all p4dcc4
-    just test all p4dcc5
+    just test all {{C}} p4dcc
+    just test all {{C}} p4dcc2
+    just test all {{C}} p4dcc3
+    just test all {{C}} p4dcc4
+    just test all {{C}} p4dcc5
 
 clean:
-    rm -f main*.s
-    rm -f p4dcc*
+    rm -rf main*.s
+    rm -rf p4dcc*
     rm -rf tests/tmp

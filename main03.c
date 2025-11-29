@@ -193,7 +193,9 @@ TOKEN* tokenize(char* src, int len) {
         } else if (isspace(c)) {
             pos += 1;
         } else {
-            fatal_error("unknown token");
+            char* buf = calloc(1024, sizeof(char));
+            sprintf(buf, "unknown token char(%d)", c);
+            fatal_error(buf);
         }
     }
     return tokens;
@@ -211,16 +213,20 @@ TOKEN* tokenize(char* src, int len) {
 #define AST_RETURN_STMT  8
 #define AST_TYPE         9
 
+#define node_lhs       __n1
+#define node_rhs       __n2
+#define node_int_value __i
+#define node_op        __i
+
 typedef struct AstNode {
     int kind;
+    int __i;
     struct AstNode* next;
     struct AstNode* last;
     TOKEN* func_name;
     struct AstNode* func_body;
-    int int_value;
-    struct AstNode* lhs;
-    struct AstNode* rhs;
-    int op;
+    struct AstNode* __n1;
+    struct AstNode* __n2;
 } AST;
 
 AST* ast_new(int kind) {
@@ -283,7 +289,7 @@ AST* parse_primitive_expr(PARSER* p) {
         char buf[1024];
         memcpy(buf, t->value, t->len);
         buf[t->len] = 0;
-        e->int_value = atoi(buf);
+        e->node_int_value = atoi(buf);
         return e;
     } else {
         fatal_error("parse_expr");
@@ -298,9 +304,9 @@ AST* parse_multiplicative_expr(PARSER* p) {
             next_token(p);
             AST* rhs = parse_primitive_expr(p);
             AST* tmp = ast_new(AST_BINARY_EXPR);
-            tmp->lhs = lhs;
-            tmp->op = op;
-            tmp->rhs = rhs;
+            tmp->node_lhs = lhs;
+            tmp->node_op = op;
+            tmp->node_rhs = rhs;
             lhs = tmp;
         } else {
             break;
@@ -317,9 +323,9 @@ AST* parse_additive_expr(PARSER* p) {
             next_token(p);
             AST* rhs = parse_multiplicative_expr(p);
             AST* tmp = ast_new(AST_BINARY_EXPR);
-            tmp->lhs = lhs;
-            tmp->op = op;
-            tmp->rhs = rhs;
+            tmp->node_lhs = lhs;
+            tmp->node_op = op;
+            tmp->node_rhs = rhs;
             lhs = tmp;
         } else {
             break;
@@ -338,7 +344,7 @@ AST* parse_return_stmt(PARSER* p) {
     expect(p, TK_SEMICOLON);
 
     AST* ret = ast_new(AST_RETURN_STMT);
-    ret->lhs = expr;
+    ret->node_lhs = expr;
     return ret;
 }
 
@@ -414,7 +420,7 @@ void gen_expr(CODEGEN* g, AST* ast);
 
 void gen_int_lit_expr(CODEGEN* g, AST* ast) {
     assert_ast_kind(ast, AST_INT_EXPR);
-    printf("  push %d\n", ast->int_value);
+    printf("  push %d\n", ast->node_int_value);
 }
 
 void gen_unary_expr(CODEGEN* g, AST* ast) {
@@ -422,24 +428,24 @@ void gen_unary_expr(CODEGEN* g, AST* ast) {
 }
 
 void gen_binary_expr(CODEGEN* g, AST* ast) {
-    gen_expr(g, ast->lhs);
-    gen_expr(g, ast->rhs);
+    gen_expr(g, ast->node_lhs);
+    gen_expr(g, ast->node_rhs);
     printf("  pop rdi\n");
     printf("  pop rax\n");
-    if (ast->op == TK_PLUS) {
+    if (ast->node_op == TK_PLUS) {
         printf("  add rax, rdi\n");
         printf("  push rax\n");
-    } else if (ast->op == TK_MINUS) {
+    } else if (ast->node_op == TK_MINUS) {
         printf("  sub rax, rdi\n");
         printf("  push rax\n");
-    } else if (ast->op == TK_STAR) {
+    } else if (ast->node_op == TK_STAR) {
         printf("  imul rax, rdi\n");
         printf("  push rax\n");
-    } else if (ast->op == TK_SLASH) {
+    } else if (ast->node_op == TK_SLASH) {
         printf("  cqo\n");
         printf("  idiv rdi\n");
         printf("  push rax\n");
-    } else if (ast->op == TK_PERCENT) {
+    } else if (ast->node_op == TK_PERCENT) {
         printf("  cqo\n");
         printf("  idiv rdi\n");
         printf("  push rdx\n");
@@ -462,7 +468,7 @@ void gen_expr(CODEGEN* g, AST* ast) {
 
 void gen_return_stmt(CODEGEN* g, AST* ast) {
     assert_ast_kind(ast, AST_RETURN_STMT);
-    gen_expr(g, ast->lhs);
+    gen_expr(g, ast->node_lhs);
     printf("  pop rax\n");
     printf("  ret\n");
 }

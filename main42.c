@@ -302,7 +302,7 @@ struct Token* tokenize(char* src) {
             continue;
         } else {
             char* buf = calloc(1024, sizeof(char));
-            sprintf(buf, "!!! %d", c);
+            sprintf(buf, "unknown token char(%d)", c);
             fatal_error(buf);
         }
         tok += 1;
@@ -417,32 +417,32 @@ int type_alignof(struct Type* ty) {
 
 #define node_next      next
 #define node_last      last
-#define node_lhs       expr1
-#define node_rhs       expr2
-#define node_operand   expr1
-#define node_cond      expr1
-#define node_init      expr2
-#define node_update    expr3
-#define node_then      expr2
-#define node_else      expr3
-#define node_body      expr4
-#define node_members   expr1
-#define node_params    expr1
-#define node_int_value ival
-#define node_index     ival
-#define node_op        ival
+#define node_lhs       __n1
+#define node_rhs       __n2
+#define node_operand   __n1
+#define node_cond      __n1
+#define node_init      __n2
+#define node_update    __n3
+#define node_then      __n2
+#define node_else      __n3
+#define node_body      __n4
+#define node_members   __n1
+#define node_params    __n1
+#define node_int_value __i
+#define node_index     __i
+#define node_op        __i
 
 struct AstNode {
     int kind;
+    int __i;
     struct AstNode* next;
     struct AstNode* last;
     char* name;
-    struct AstNode* expr1;
-    struct AstNode* expr2;
-    struct AstNode* expr3;
-    struct AstNode* expr4;
-    int ival;
     struct Type* ty;
+    struct AstNode* __n1;
+    struct AstNode* __n2;
+    struct AstNode* __n3;
+    struct AstNode* __n4;
 };
 
 struct Program {
@@ -749,7 +749,7 @@ struct AstNode* parse_postfix_expr(struct Parser* p) {
             next_token(p);
             struct AstNode* args = parse_arg_list(p);
             expect(p, TK_PAREN_R);
-            ret->expr1 = args;
+            ret->__n1 = args;
         } else if (tk == TK_BRACKET_L) {
             next_token(p);
             struct AstNode* idx = parse_expr(p);
@@ -760,7 +760,7 @@ struct AstNode* parse_postfix_expr(struct Parser* p) {
             idx->ty = type_new(TY_INT);
             ptr_expr = ast_new_binary_expr(TK_PLUS, ret, idx);
             ptr_expr->ty = ret->ty;
-            e->expr1 = ptr_expr;
+            e->__n1 = ptr_expr;
             e->ty = ret->ty->to;
 
             ret = e;
@@ -770,11 +770,11 @@ struct AstNode* parse_postfix_expr(struct Parser* p) {
 
             e = ast_new(AST_DEREF_EXPR);
             struct AstNode* ref_of_ret = ast_new(AST_REF_EXPR);
-            ref_of_ret->expr1 = ret;
+            ref_of_ret->__n1 = ret;
             ref_of_ret->ty = type_new_ptr(ret->ty);
             ptr_expr = ast_new_binary_expr(TK_PLUS, ref_of_ret, ast_new_int_lit(type_offsetof(ret->ty, name)));
             ptr_expr->ty = ref_of_ret->ty;
-            e->expr1 = ptr_expr;
+            e->__n1 = ptr_expr;
             e->ty = type_member_typeof(ret->ty, name);
 
             ret = e;
@@ -785,7 +785,7 @@ struct AstNode* parse_postfix_expr(struct Parser* p) {
             e = ast_new(AST_DEREF_EXPR);
             ptr_expr = ast_new_binary_expr(TK_PLUS, ret, ast_new_int_lit(type_offsetof(ret->ty->to, name)));
             ptr_expr->ty = ret->ty;
-            e->expr1 = ptr_expr;
+            e->__n1 = ptr_expr;
             e->ty = type_member_typeof(ret->ty->to, name);
 
             ret = e;
@@ -1060,7 +1060,7 @@ struct AstNode* parse_return_stmt(struct Parser* p) {
     expect(p, TK_SEMICOLON);
 
     struct AstNode* ret = ast_new(AST_RETURN_STMT);
-    ret->expr1 = expr;
+    ret->__n1 = expr;
     return ret;
 }
 
@@ -1170,7 +1170,7 @@ struct AstNode* parse_var_decl(struct Parser* p) {
         struct AstNode* assign = ast_new_assign_expr(TK_ASSIGN, lhs, init);
         assign->ty = ty;
         ret = ast_new(AST_EXPR_STMT);
-        ret->expr1 = assign;
+        ret->__n1 = assign;
     } else {
         ret = ast_new(AST_VAR_DECL);
     }
@@ -1181,7 +1181,7 @@ struct AstNode* parse_expr_stmt(struct Parser* p) {
     struct AstNode* e = parse_expr(p);
     expect(p, TK_SEMICOLON);
     struct AstNode* stmt = ast_new(AST_EXPR_STMT);
-    stmt->expr1 = e;
+    stmt->__n1 = e;
     return stmt;
 }
 
@@ -1661,7 +1661,7 @@ void gen_func_call(struct CodeGen* g, struct AstNode* ast) {
     printf("  # gen_func_call\n");
 
     char* func_name = ast->name;
-    struct AstNode* args = ast->expr1;
+    struct AstNode* args = ast->__n1;
     struct AstNode* arg = args->node_next;
     int n_args = 0;
     while (arg) {
@@ -1754,8 +1754,8 @@ void gen_return_stmt(struct CodeGen* g, struct AstNode* ast) {
     assert_ast_kind(ast, AST_RETURN_STMT);
     printf("  # gen_return_stmt\n");
 
-    if (ast->expr1) {
-        gen_expr(g, ast->expr1, GEN_RVAL);
+    if (ast->__n1) {
+        gen_expr(g, ast->__n1, GEN_RVAL);
         printf("  pop rax\n");
     }
     gen_func_epilogue(g, ast);
@@ -1826,7 +1826,7 @@ void gen_continue_stmt(struct CodeGen* g, struct AstNode* ast) {
 }
 
 void gen_expr_stmt(struct CodeGen* g, struct AstNode* ast) {
-    gen_expr(g, ast->expr1, GEN_RVAL);
+    gen_expr(g, ast->__n1, GEN_RVAL);
     printf("  pop rax\n");
 }
 

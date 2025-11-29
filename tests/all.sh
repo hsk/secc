@@ -1,8 +1,8 @@
 set -e
-
 rm -rf tests/tmp
 mkdir -p tests/tmp
-for i in $(seq 1 999); do
+len=${1:-999}
+for i in $(seq 1 $len); do
     testcase=$(printf '%03d' $i)
     test_file="tests/$testcase.sh"
     if [[ -f "$test_file" ]]; then

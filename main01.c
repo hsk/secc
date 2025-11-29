@@ -157,7 +157,9 @@ TOKEN* tokenize(char* src, int len) {
         } else if (isspace(c)) {
             pos += 1;
         } else {
-            fatal_error("unknown token");
+            char* buf = calloc(1024, sizeof(char));
+            sprintf(buf, "unknown token char(%d)", c);
+            fatal_error(buf);
         }
     }
     return tokens;
@@ -172,14 +174,16 @@ TOKEN* tokenize(char* src, int len) {
 #define AST_RETURN_STMT  6
 #define AST_INT_EXPR     7
 
+#define node_int_value __i
+
 typedef struct AstNode {
     int kind;
+    int __i;
     struct AstNode* next;
     struct AstNode* last;
     TOKEN* func_name;
     struct AstNode* func_body;
-    struct AstNode* expr1;
-    int int_value;
+    struct AstNode* __n1;
 } AST;
 
 typedef struct Parser {
@@ -228,7 +232,7 @@ AST* parse_primitive_expr(PARSER* p) {
         char buf[1024];
         memcpy(buf, t->value, t->len);
         buf[t->len] = 0;
-        e->int_value = atoi(buf);
+        e->node_int_value = atoi(buf);
         return e;
     } else {
         fatal_error("parse_expr");
@@ -246,7 +250,7 @@ AST* parse_return_stmt(PARSER* p) {
 
     AST* ret = calloc(1, sizeof(AST));
     ret->kind = AST_RETURN_STMT;
-    ret->expr1 = expr;
+    ret->__n1 = expr;
     return ret;
 }
 
@@ -325,7 +329,7 @@ void assert_ast_kind(AST* ast, int kind) {
 
 void gen_int_lit_expr(CODE_GENERATOR* g, AST* ast) {
     assert_ast_kind(ast, AST_INT_EXPR);
-    printf("  mov rax, %d\n", ast->int_value);
+    printf("  mov rax, %d\n", ast->node_int_value);
 }
 
 void gen_primitive_expr(CODE_GENERATOR* g, AST* ast) {
@@ -338,7 +342,7 @@ void gen_expr(CODE_GENERATOR* g, AST* ast) {
 
 void gen_return_stmt(CODE_GENERATOR* g, AST* ast) {
     assert_ast_kind(ast, AST_RETURN_STMT);
-    gen_expr(g, ast->expr1);
+    gen_expr(g, ast->__n1);
     printf("  ret\n");
 }
 
