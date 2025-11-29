@@ -179,21 +179,21 @@ struct Token* tokenize(char* src, int len) {
 #define node_body      __n1
 #define node_int_value __i
 
-typedef struct AstNode {
+struct AstNode {
     int kind;
     int __i;
     struct AstNode* next;
     struct AstNode* last;
     char* name;
     struct AstNode* __n1;
-} AST;
+};
 
 struct Program {
     struct AstNode* funcs;
 };
 
-AST* ast_new(int kind) {
-    AST* ast = calloc(1, sizeof(AST));
+struct AstNode* ast_new(int kind) {
+    struct AstNode* ast = calloc(1, sizeof(struct AstNode));
     ast->kind = kind;
     return ast;
 }
@@ -204,30 +204,30 @@ struct AstNode* ast_new_int(int v) {
     return e;
 }
 
-typedef struct Parser {
+struct Parser {
     struct Token* tokens;
     int pos;
-} PARSER;
+};
 
-PARSER* parser_new(struct Token* tokens) {
-    PARSER* p = calloc(1, sizeof(PARSER));
+struct Parser* parser_new(struct Token* tokens) {
+    struct Parser* p = calloc(1, sizeof(struct Parser));
     p->tokens = tokens;
     return p;
 }
 
-struct Token* current_token(PARSER* p) {
+struct Token* current_token(struct Parser* p) {
     return p->tokens + p->pos;
 }
 
-void next(PARSER* p) {
+void next(struct Parser* p) {
     p->pos += 1;
 }
 
-int eof(PARSER* p) {
+int eof(struct Parser* p) {
     return current_token(p)->kind != TK_EOF;
 }
 
-struct Token* expect(PARSER*p, int expected) {
+struct Token* expect(struct Parser*p, int expected) {
     struct Token* t = current_token(p);
     if (t->kind == expected) {
         next(p);
@@ -239,9 +239,9 @@ struct Token* expect(PARSER*p, int expected) {
     }
 }
 
-AST* parse_expr(PARSER* p);
+struct AstNode* parse_expr(struct Parser* p);
 
-AST* parse_primitive_expr(PARSER* p) {
+struct AstNode* parse_primitive_expr(struct Parser* p) {
     struct Token* t = current_token(p);
     if (t->kind == TK_L_INT) {
         next(p);
@@ -254,21 +254,21 @@ AST* parse_primitive_expr(PARSER* p) {
     }
 }
 
-AST* parse_expr(PARSER* p) {
+struct AstNode* parse_expr(struct Parser* p) {
     return parse_primitive_expr(p);
 }
 
-AST* parse_return_stmt(PARSER* p) {
+struct AstNode* parse_return_stmt(struct Parser* p) {
     expect(p, TK_K_RETURN);
-    AST* expr = parse_expr(p);
+    struct AstNode* expr = parse_expr(p);
     expect(p, TK_SEMICOLON);
 
-    AST* ret = ast_new(AST_RETURN_STMT);
+    struct AstNode* ret = ast_new(AST_RETURN_STMT);
     ret->__n1 = expr;
     return ret;
 }
 
-AST* parse_stmt(PARSER* p) {
+struct AstNode* parse_stmt(struct Parser* p) {
     struct Token* t = current_token(p);
     if (t->kind == TK_K_RETURN) {
         return parse_return_stmt(p);
@@ -277,13 +277,13 @@ AST* parse_stmt(PARSER* p) {
     }
 }
 
-AST* parse_block_stmt(PARSER* p) {
-    AST* list = calloc(1, sizeof(AST));
+struct AstNode* parse_block_stmt(struct Parser* p) {
+    struct AstNode* list = calloc(1, sizeof(struct AstNode));
     list->kind = AST_BLOCK;
     list->node_last = list;
     expect(p, TK_BRACE_L);
     while (current_token(p)->kind != TK_BRACE_R) {
-        AST* n = parse_stmt(p);
+        struct AstNode* n = parse_stmt(p);
         list->node_last->node_next = n;
         list->node_last = n;
     }
@@ -291,15 +291,15 @@ AST* parse_block_stmt(PARSER* p) {
     return list;
 }
 
-AST* parse_func_decl_or_def(PARSER* p) {
+struct AstNode* parse_func_decl_or_def(struct Parser* p) {
     struct Token* t = current_token(p);
     if (t->kind == TK_K_INT) {
         next(p);
         struct Token* name = expect(p, TK_IDENT);
         expect(p, TK_PAREN_L);
         expect(p, TK_PAREN_R);
-        AST* body = parse_block_stmt(p);
-        AST* func = ast_new(AST_FUNC_DEF);
+        struct AstNode* body = parse_block_stmt(p);
+        struct AstNode* func = ast_new(AST_FUNC_DEF);
         func->name = name->value;
         func->node_body = body;
         return func;
@@ -308,16 +308,16 @@ AST* parse_func_decl_or_def(PARSER* p) {
     }
 }
 
-AST* parse_toplevel(PARSER* p) {
+struct AstNode* parse_toplevel(struct Parser* p) {
     return parse_func_decl_or_def(p);
 }
 
-struct Program* parse(PARSER* p) {
-    AST* list = calloc(1, sizeof(AST));
+struct Program* parse(struct Parser* p) {
+    struct AstNode* list = calloc(1, sizeof(struct AstNode));
     list->kind = AST_PROGRAM;
     list->node_last = list;
     while (eof(p)) {
-        AST* n = parse_toplevel(p);
+        struct AstNode* n = parse_toplevel(p);
         if (n->kind != AST_FUNC_DEF) {
             continue;
         }
@@ -329,15 +329,15 @@ struct Program* parse(PARSER* p) {
     return prog;
 }
 
-typedef struct CodeGenerator {
-} CODE_GENERATOR;
+struct CodeGen {
+};
 
-CODE_GENERATOR* codegen_new() {
-    CODE_GENERATOR* g = calloc(1, sizeof(CODE_GENERATOR));
+struct CodeGen* codegen_new() {
+    struct CodeGen* g = calloc(1, sizeof(struct CodeGen));
     return g;
 }
 
-void assert_ast_kind(AST* ast, int kind) {
+void assert_ast_kind(struct AstNode* ast, int kind) {
     if (ast->kind != kind) {
         char buf[1024];
         sprintf(buf, "invalid ast kind: expected %d, but got %d", kind, ast->kind);
@@ -345,41 +345,41 @@ void assert_ast_kind(AST* ast, int kind) {
     }
 }
 
-void gen_int_lit_expr(CODE_GENERATOR* g, AST* ast) {
+void gen_int_lit_expr(struct CodeGen* g, struct AstNode* ast) {
     assert_ast_kind(ast, AST_INT_EXPR);
     printf("  mov rax, %d\n", ast->node_int_value);
 }
 
-void gen_primitive_expr(CODE_GENERATOR* g, AST* ast) {
+void gen_primitive_expr(struct CodeGen* g, struct AstNode* ast) {
     gen_int_lit_expr(g, ast);
 }
 
-void gen_expr(CODE_GENERATOR* g, AST* ast) {
+void gen_expr(struct CodeGen* g, struct AstNode* ast) {
     gen_primitive_expr(g, ast);
 }
 
-void gen_return_stmt(CODE_GENERATOR* g, AST* ast) {
+void gen_return_stmt(struct CodeGen* g, struct AstNode* ast) {
     assert_ast_kind(ast, AST_RETURN_STMT);
     gen_expr(g, ast->__n1);
     printf("  ret\n");
 }
 
-void gen_block_stmt(CODE_GENERATOR* g, AST* ast) {
+void gen_block_stmt(struct CodeGen* g, struct AstNode* ast) {
     assert_ast_kind(ast, AST_BLOCK);
     gen_return_stmt(g, ast->node_next);
 }
 
-void gen_stmt(CODE_GENERATOR* g, AST* ast) {
+void gen_stmt(struct CodeGen* g, struct AstNode* ast) {
     gen_block_stmt(g, ast);
 }
 
-void gen_func(CODE_GENERATOR* g, AST* ast) {
+void gen_func(struct CodeGen* g, struct AstNode* ast) {
     assert_ast_kind(ast, AST_FUNC_DEF);
     gen_stmt(g, ast->node_body);
     printf("  ret\n");
 }
 
-void gen(CODE_GENERATOR* g, struct Program* prog) {
+void gen(struct CodeGen* g, struct Program* prog) {
     printf(".intel_syntax noprefix\n\n");
     printf(".globl main\n");
     printf("main:\n");
@@ -400,10 +400,10 @@ int main() {
     //     printf("\n");
     // }
 
-    PARSER* parser = parser_new(tokens);
+    struct Parser* parser = parser_new(tokens);
     struct Program* prog = parse(parser);
 
-    CODE_GENERATOR* code_generator = codegen_new();
+    struct CodeGen* code_generator = codegen_new();
     gen(code_generator, prog);
 
     return 0;
