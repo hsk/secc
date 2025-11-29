@@ -2,17 +2,17 @@ CFLAGS := "-Wno-builtin-declaration-mismatch"
 
 all: build
 
-build N="1":
+build N="1" C="42":
     #!/usr/bin/env bash
     if [[ {{N}} = 1 ]]; then
-        gcc -g -O0 -o p4dcc main.c {{CFLAGS}}
+        gcc -g -O0 -o p4dcc main{{C}}.c {{CFLAGS}}
     else
         if [[ {{N}} = 2 ]]; then
             prev=""
         else
             prev=$(({{N}} - 1))
         fi
-        "./p4dcc${prev}" < main.c > main{{N}}.s
+        "./p4dcc${prev}" < main{{C}}.c > main{{N}}.s
         gcc -s -Wl,-z,noexecstack -o p4dcc{{N}} main{{N}}.s
     fi
 
@@ -28,11 +28,13 @@ test-self-hosted: build-upto-5-gen
     diff -u ./p4dcc3 ./p4dcc4
     diff -u ./p4dcc4 ./p4dcc5
 
-test TESTCASE="all" $BIN="p4dcc": build
+test TESTCASE="all" C="43" $BIN="p4dcc":
     #!/usr/bin/env bash
     if [[ {{TESTCASE}} = all ]]; then
+        just build 1 {{C}}
         bash tests/all.sh
     else
+        just build 1 {{C}}
         bash tests/run.sh {{TESTCASE}}
     fi
 
