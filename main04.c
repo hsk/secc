@@ -224,7 +224,7 @@ typedef struct AstNode {
     int __i;
     struct AstNode* next;
     struct AstNode* last;
-    TOKEN* func_name;
+    char* name;
     struct AstNode* __n1;
     struct AstNode* __n2;
 } AST;
@@ -381,7 +381,7 @@ AST* parse_func_decl_or_def(PARSER* p) {
         expect(p, TK_PAREN_R);
         AST* body = parse_block_stmt(p);
         AST* func = ast_new(AST_FUNC_DEF);
-        func->func_name = name;
+        func->name = name->value;
         func->node_body = body;
         return func;
     } else {

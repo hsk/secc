@@ -304,7 +304,7 @@ typedef struct AstNode {
     struct AstNode* next;
     struct AstNode* last;
     char* name;
-    TYPE* var_ty;
+    struct Type* ty;
     struct AstNode* __n1;
     struct AstNode* __n2;
     struct AstNode* __n3;
@@ -661,7 +661,7 @@ AST* parse_var_decl(PARSER* p) {
         char* name = parse_ident(p);
         AST* decl = ast_new(AST_VAR_DECL);
         expect(p, TK_SEMICOLON);
-        decl->var_ty = ty;
+        decl->ty = ty;
         decl->name = name;
 
         if (parse_find_lvar(p, name) != -1) {
@@ -739,7 +739,7 @@ AST* parse_param(PARSER* p) {
         next_token(p);
         char* name = parse_ident(p);
         AST* param = ast_new(AST_PARAM);
-        param->var_ty = type_new(TY_INT);
+        param->ty = type_new(TY_INT);
         param->name = name;
     } else {
         fatal_error("parse_param: expect type");

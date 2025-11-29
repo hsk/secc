@@ -275,7 +275,7 @@ typedef struct AstNode {
     struct AstNode* __n1;
     struct AstNode* __n2;
     struct AstNode* __n3;
-    TYPE* var_ty;
+    struct Type* ty;
 } AST;
 
 AST* ast_new(int kind) {
@@ -516,7 +516,7 @@ AST* parse_var_decl(PARSER* p) {
         char* name = parse_ident(p);
         AST* decl = ast_new(AST_VAR_DECL);
         expect(p, TK_SEMICOLON);
-        decl->var_ty = ty;
+        decl->ty = ty;
         decl->name = name;
 
         if (parse_find_lvar(p, name) != -1) {
