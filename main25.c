@@ -210,7 +210,7 @@ struct Token* tokenize(char* src, int len) {
             tok->value = calloc(pos - start + 1, sizeof(char));
             memcpy(tok->value, src + start, pos - start);
             tok += 1;
-        } else if (isalpha(c)) {
+        } else if (isalpha(c) || c == '_') {
             int start = pos;
             while (isalnum(src[pos]) || src[pos] == '_') {
                 pos += 1;

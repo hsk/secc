@@ -446,13 +446,13 @@ int type_alignof(struct Type* ty) {
 
 struct AstNode {
     int kind;
-    int __i;
     char* name;
     struct Type* ty;
     struct AstNode* __n1;
     struct AstNode* __n2;
     struct AstNode* __n3;
     struct AstNode* __n4;
+    int __i;
 };
 
 struct Program {

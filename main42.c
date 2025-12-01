@@ -214,7 +214,7 @@ struct Token* tokenize(char* src) {
             tok->kind = TK_L_INT;
             tok->value = calloc(pos - start + 1, sizeof(char));
             memcpy(tok->value, src + start, pos - start);
-        } else if (isalpha(c)) {
+        } else if (isalpha(c) || c == '_') {
             pos -= 1;
             start = pos;
             while (isalnum(src[pos]) || src[pos] == '_') {
@@ -302,7 +302,7 @@ struct Token* tokenize(char* src) {
             continue;
         } else {
             char* buf = calloc(1024, sizeof(char));
-            sprintf(buf, "unknown token char(%d)", c);
+            sprintf(buf, "unknown token char(%c)", c);
             fatal_error(buf);
         }
         tok += 1;
@@ -436,7 +436,6 @@ int type_alignof(struct Type* ty) {
 
 struct AstNode {
     int kind;
-    int __i;
     struct AstNode* next;
     struct AstNode* last;
     char* name;
@@ -445,6 +444,7 @@ struct AstNode {
     struct AstNode* __n2;
     struct AstNode* __n3;
     struct AstNode* __n4;
+    int __i;
 };
 
 struct Program {

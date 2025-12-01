@@ -267,7 +267,7 @@ struct Token* tokenize(char* src, int len) {
             tok->value = calloc(pos - start + 1, sizeof(char));
             memcpy(tok->value, src + start, pos - start);
             tok += 1;
-        } else if (isalpha(c)) {
+        } else if (isalpha(c) || c == '_') {
             start = pos;
             while (isalnum(src[pos]) || src[pos] == '_') {
                 pos += 1;
@@ -477,7 +477,6 @@ int type_alignof(struct Type* ty) {
 
 struct AstNode {
     int kind;
-    int __i;
     struct AstNode* next;
     struct AstNode* last;
     char* name;
@@ -486,6 +485,7 @@ struct AstNode {
     struct AstNode* __n2;
     struct AstNode* __n3;
     struct AstNode* __n4;
+    int __i;
 };
 
 struct Program {

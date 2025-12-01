@@ -33,11 +33,19 @@ test TESTCASE="all" C="43" $BIN="p4dcc":
     #!/usr/bin/env bash
     if [[ {{TESTCASE}} = all ]]; then
         just build 1 {{C}}
-        bash tests/all.sh {{C}}
+        bash tests/all.sh
     else
         just build 1 {{C}}
         bash tests/run.sh {{TESTCASE}}
     fi
+
+test-all C="43":
+    just test-self-hosted {{C}}
+    just test all {{C}} p4dcc
+    just test all {{C}} p4dcc2
+    just test all {{C}} p4dcc3
+    just test all {{C}} p4dcc4
+    just test all {{C}} p4dcc5
 
 tests:
     just test all 01
@@ -80,15 +88,7 @@ tests:
     just test all 42
     just test all 43
 
-test-all C="43":
-    just test-self-hosted {{C}}
-    just test all {{C}} p4dcc
-    just test all {{C}} p4dcc2
-    just test all {{C}} p4dcc3
-    just test all {{C}} p4dcc4
-    just test all {{C}} p4dcc5
-
 clean:
-    rm -rf main*.s
-    rm -rf p4dcc*
+    rm -f main*.s
+    rm -f p4dcc*
     rm -rf tests/tmp

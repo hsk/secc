@@ -119,9 +119,9 @@ struct Token* tokenize(char* src, int len) {
             tok->value = src + start;
             tok->len = pos - start;
             tok += 1;
-        } else if (isalpha(c)) {
+        } else if (isalpha(c) || c == '_') {
             int start = pos;
-            while (isalnum(src[pos])) {
+            while (isalnum(src[pos]) || src[pos] == '_') {
                 pos += 1;
             }
             int kind;
