@@ -1,9 +1,9 @@
-set -e
-
-bash ../../test_exit_code.sh 42 <<'EOF'
+bash ../../test_exit_code.sh 70 <<'EOF'
 int main() {
     int foo;
+    int bar;
     foo = 42;
-    return foo;
+    bar = 28;
+    return foo + bar;
 }
 EOF

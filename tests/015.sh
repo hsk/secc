@@ -1,61 +1,40 @@
 set -e
 
-bash ../../test_exit_code.sh 10 <<'EOF'
-int f(int a, int b, int c, int d, int e, int f) {
-    return a;
-}
-
+cat <<'EOF' > expected
+EOF
+bash ../../test_diff.sh <<'EOF'
 int main() {
-    return 10 * f(1, 2, 3, 4, 5, 6);
+    int a1;
+    int* a2;
+    char a3;
+    char* a4;
+    long a5;
+    long* a6;
+    void* a8;
+    int** a10;
+    char** a12;
+    long** a14;
+    void** a16;
+    int*** a18;
+    char*** a20;
+    long*** a22;
+    void*** a24;
+    return 0;
 }
 EOF
 
-bash ../../test_exit_code.sh 20 <<'EOF'
-int f(int a, int b, int c, int d, int e, int f) {
-    return b;
-}
-
-int main() {
-    return 10 * f(1, 2, 3, 4, 5, 6);
-}
+cat <<'EOF' > expected
+123
 EOF
+bash ../../test_diff.sh <<'EOF'
+int printf();
 
-bash ../../test_exit_code.sh 30 <<'EOF'
-int f(int a, int b, int c, int d, int e, int f) {
-    return c;
+void foo_bar(int hoge_piyo) {
+    printf("%d\n", hoge_piyo);
 }
 
 int main() {
-    return 10 * f(1, 2, 3, 4, 5, 6);
-}
-EOF
-
-bash ../../test_exit_code.sh 40 <<'EOF'
-int f(int a, int b, int c, int d, int e, int f) {
-    return d;
-}
-
-int main() {
-    return 10 * f(1, 2, 3, 4, 5, 6);
-}
-EOF
-
-bash ../../test_exit_code.sh 50 <<'EOF'
-int f(int a, int b, int c, int d, int e, int f) {
-    return e;
-}
-
-int main() {
-    return 10 * f(1, 2, 3, 4, 5, 6);
-}
-EOF
-
-bash ../../test_exit_code.sh 60 <<'EOF'
-int f(int a, int b, int c, int d, int e, int f) {
-    return f;
-}
-
-int main() {
-    return 10 * f(1, 2, 3, 4, 5, 6);
+    foo_bar(123);
+    return 0;
 }
 EOF

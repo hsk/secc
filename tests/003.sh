@@ -1,5 +1,5 @@
-bash ../../test_exit_code.sh 26 <<'EOF'
+bash ../../test_exit_code.sh 32 <<'EOF'
 int main() {
-    return 2*3+4*5;
+    return 2*3+4*5+10/2+3%2;
 }
 EOF

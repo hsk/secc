@@ -1,0 +1,736 @@
+int atoi();
+void* calloc();
+void exit();
+int getchar();
+int isalnum();
+int isalpha();
+int isdigit();
+int isspace();
+int memcmp();
+void* memcpy();
+int printf();
+int sprintf();
+int strcmp();
+
+void fatal_error(char* msg) {
+    printf("%s\n", msg);
+    exit(1);
+}
+
+void todo() {
+    fatal_error("todo");
+}
+
+char* read_all() {
+    char* source = calloc(1024*1024, sizeof(char));
+    char* buf = source;
+    while (1) {
+        int c = getchar();
+        if (c == -1) {
+            break;
+        }
+        *buf = c;
+        buf = buf + 1;
+    }
+    return source;
+}
+
+#define TK_EOF        0
+#define TK_ASSIGN     1
+#define TK_BRACE_L    2
+#define TK_BRACE_R    3
+#define TK_EQ         4
+#define TK_GE         5
+#define TK_GT         6
+#define TK_IDENT      7
+#define TK_K_INT      8
+#define TK_K_RETURN   9
+#define TK_LE         10
+#define TK_LT         11
+#define TK_L_INT      12
+#define TK_MINUS      13
+#define TK_NE         14
+#define TK_NOT        15
+#define TK_PAREN_L    16
+#define TK_PAREN_R    17
+#define TK_PERCENT    18
+#define TK_PLUS       19
+#define TK_SEMICOLON  20
+#define TK_SLASH      21
+#define TK_STAR       22
+
+struct Token {
+    int kind;
+    char* value;
+};
+
+struct Token* tokenize(char* src) {
+    struct Token* tokens = calloc(1024*1024, sizeof(struct Token));
+    struct Token* tok = tokens;
+    int pos = 0;
+    while (src[pos]) {
+        char c = src[pos];
+        pos = pos + 1;
+        if (c == '(') {
+            tok->kind = TK_PAREN_L;
+        } else if (c == ')') {
+            tok->kind = TK_PAREN_R;
+        } else if (c == '{') {
+            tok->kind = TK_BRACE_L;
+        } else if (c == '}') {
+            tok->kind = TK_BRACE_R;
+        } else if (c == ';') {
+            tok->kind = TK_SEMICOLON;
+        } else if (c == '+') {
+            tok->kind = TK_PLUS;
+        } else if (c == '-') {
+            tok->kind = TK_MINUS;
+        } else if (c == '*') {
+            tok->kind = TK_STAR;
+        } else if (c == '/') {
+            if (src[pos] == '/') {
+                for (0; src[pos]; pos = pos + 1) {
+                    if (src[pos] == '\n') {
+                        pos = pos + 1;
+                        break;
+                    }
+                }
+                continue;
+            }
+            tok->kind = TK_SLASH;
+        } else if (c == '%') {
+            tok->kind = TK_PERCENT;
+        } else if (c == '!') {
+            if (src[pos] == '=') {
+                pos = pos + 1;
+                tok->kind = TK_NE;
+            } else {
+                tok->kind = TK_NOT;
+            }
+        } else if (c == '=') {
+            if (src[pos] == '=') {
+                pos = pos + 1;
+                tok->kind = TK_EQ;
+            } else {
+                tok->kind = TK_ASSIGN;
+            }
+        } else if (c == '<') {
+            if (src[pos] == '=') {
+                pos = pos + 1;
+                tok->kind = TK_LE;
+            } else {
+                tok->kind = TK_LT;
+            }
+        } else if (c == '>') {
+            if (src[pos] == '=') {
+                pos = pos + 1;
+                tok->kind = TK_GE;
+            } else {
+                tok->kind = TK_GT;
+            }
+        } else if (isdigit(c)) {
+            pos = pos - 1;
+            int start = pos;
+            while (isdigit(src[pos])) {
+                pos = pos + 1;
+            }
+            tok->kind = TK_L_INT;
+            tok->value = calloc(pos - start + 1, sizeof(char));
+            memcpy(tok->value, src + start, pos - start);
+        } else if (isalpha(c) || c == '_') {
+            pos = pos - 1;
+            int start = pos;
+            while (isalnum(src[pos]) || src[pos] == '_') {
+                pos = pos + 1;
+            }
+            int len = pos - start;
+            if (len == 3 && memcmp(src + start, "int", len) == 0) {
+                tok->kind = TK_K_INT;
+            } else if (len == 6 && memcmp(src + start, "return", len) == 0) {
+                tok->kind = TK_K_RETURN;
+            } else {
+                tok->kind = TK_IDENT;
+                tok->value = calloc(pos - start + 1, sizeof(char));
+                memcpy(tok->value, src + start, pos - start);
+            }
+        } else if (isspace(c)) {
+            continue;
+        } else {
+            char* buf = calloc(1024, sizeof(char));
+            sprintf(buf, "unknown token char(%c)", c);
+            fatal_error(buf);
+        }
+        tok = tok + 1;
+    }
+    return tokens;
+}
+
+#define AST_UNKNOWN      0
+#define AST_ASSIGN_EXPR  1
+#define AST_BINARY_EXPR  2
+#define AST_BLOCK        3
+#define AST_EXPR_STMT    4
+#define AST_FUNC_DEF     5
+#define AST_INT_EXPR     6
+#define AST_LVAR         7
+#define AST_PROGRAM      8
+#define AST_RETURN_STMT  9
+#define AST_VAR_DECL     10
+
+#define node_next      next
+#define node_last      last
+#define node_expr      __n1
+#define node_lhs       __n1
+#define node_rhs       __n2
+#define node_body      __n1
+#define node_int_value __i
+#define node_idx       __i
+#define node_op        __i
+
+struct AstNode {
+    int kind;
+    struct AstNode* next;
+    struct AstNode* last;
+    char* name;
+    int __i;
+    struct AstNode* __n1;
+    struct AstNode* __n2;
+};
+
+struct Program {
+    struct AstNode* funcs;
+};
+
+struct AstNode* ast_new(int kind) {
+    struct AstNode* ast = calloc(1, sizeof(struct AstNode));
+    ast->kind = kind;
+    return ast;
+}
+
+struct AstNode* ast_new_list(int kind) {
+    if (kind != AST_PROGRAM && kind != AST_BLOCK) {
+        fatal_error("ast_new_list: non-list ast");
+    }
+    struct AstNode* ast = ast_new(kind);
+    ast->node_last = ast;
+    return ast;
+}
+
+struct AstNode* ast_new_binary_expr(int op, struct AstNode* lhs, struct AstNode* rhs) {
+    struct AstNode* e = ast_new(AST_BINARY_EXPR);
+    e->node_op = op;
+    e->node_lhs = lhs;
+    e->node_rhs = rhs;
+    return e;
+}
+
+struct AstNode* ast_new_assign_expr(int op, struct AstNode* lhs, struct AstNode* rhs) {
+    struct AstNode* e = ast_new(AST_ASSIGN_EXPR);
+    e->node_op = op;
+    e->node_lhs = lhs;
+    e->node_rhs = rhs;
+    return e;
+}
+
+struct AstNode* ast_new_int(int v) {
+    struct AstNode* e = ast_new(AST_INT_EXPR);
+    e->node_int_value = v;
+    return e;
+}
+
+struct Parser {
+    struct Token* tokens;
+    int pos;
+    char** lvars;
+    int n_lvars;
+};
+
+struct Parser* parser_new(struct Token* tokens) {
+    struct Parser* p = calloc(1, sizeof(struct Parser));
+    p->tokens = tokens;
+    return p;
+}
+
+struct Token* peek_token(struct Parser* p) {
+    return p->tokens + p->pos;
+}
+
+struct Token* next_token(struct Parser* p) {
+    p->pos = p->pos + 1;
+    return p->tokens + p->pos - 1;
+}
+
+int eof(struct Parser* p) {
+    return peek_token(p)->kind != TK_EOF;
+}
+
+struct Token* expect(struct Parser* p, int expected) {
+    struct Token* t = next_token(p);
+    if (t->kind == expected) {
+        return t;
+    }
+
+    char* buf = calloc(1024, sizeof(char));
+    sprintf(buf, "expected %d, but got %d", expected, t->kind);
+    fatal_error(buf);
+}
+
+int find_lvar(struct Parser* p, char* name) {
+    int i;
+    for (i = 0; i < p->n_lvars; i = i + 1) {
+        if (strcmp(p->lvars[i], name) == 0) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+struct AstNode* parse_expr(struct Parser* p);
+
+char* parse_ident(struct Parser* p) {
+    return expect(p, TK_IDENT)->value;
+}
+
+// primary-expr = ident | constant | "(" expr ")"
+struct AstNode* parse_primary_expr(struct Parser* p) {
+    struct Token* t = next_token(p);
+    if (t->kind == TK_L_INT) {
+        return ast_new_int(atoi(t->value));
+    } else if (t->kind == TK_PAREN_L) {
+        struct AstNode* e = parse_expr(p);
+        expect(p, TK_PAREN_R);
+        return e;
+    } else if (t->kind == TK_IDENT) {
+        char* name = t->value;
+        int var_idx = find_lvar(p, name);
+        if (var_idx == -1) {
+            char* buf = calloc(1024, sizeof(char));
+            sprintf(buf, "undefined variable: %s", name);
+            fatal_error(buf);
+        }
+
+        struct AstNode* e = ast_new(AST_LVAR);
+        e->name = name;
+        e->node_idx = var_idx;
+        return e;
+    } else {
+        char* buf = calloc(1024, sizeof(char));
+        sprintf(buf, "expected primary expression, but got %d", t->kind);
+        fatal_error(buf);
+    }
+}
+
+// unary-expr = "-" unary-expr | primary-expr
+struct AstNode* parse_unary_expr(struct Parser* p) {
+    int op = peek_token(p)->kind;
+    if (op == TK_MINUS) {
+        next_token(p);
+        struct AstNode* operand = parse_unary_expr(p);
+        return ast_new_binary_expr(op, ast_new_int(0), operand);
+    }
+    return parse_primary_expr(p);
+}
+
+// multiplicative-expr = unary-expr ( ("*" | "/" | "%") unary-expr )*
+struct AstNode* parse_multiplicative_expr(struct Parser* p) {
+    struct AstNode* lhs = parse_unary_expr(p);
+    while (1) {
+        int op = peek_token(p)->kind;
+        if (op == TK_STAR || op == TK_SLASH || op == TK_PERCENT) {
+            next_token(p);
+            struct AstNode* rhs = parse_unary_expr(p);
+            lhs = ast_new_binary_expr(op, lhs, rhs);
+        } else {
+            break;
+        }
+    }
+    return lhs;
+}
+
+// additive-expr = multiplicative-expr ( ("+" | "-") multiplicative-expr )*
+struct AstNode* parse_additive_expr(struct Parser* p) {
+    struct AstNode* lhs = parse_multiplicative_expr(p);
+    while (1) {
+        int op = peek_token(p)->kind;
+        if (op == TK_PLUS || op == TK_MINUS) {
+            next_token(p);
+            struct AstNode* rhs = parse_multiplicative_expr(p);
+            lhs = ast_new_binary_expr(op, lhs, rhs);
+        } else {
+            break;
+        }
+    }
+    return lhs;
+}
+
+// relational-expr = additive-expr ( ("<" | ">" | "<=" | ">=") additive-expr )*
+struct AstNode* parse_relational_expr(struct Parser* p) {
+    struct AstNode* lhs = parse_additive_expr(p);
+    while (1) {
+        int op = peek_token(p)->kind;
+        if (op == TK_LT || op == TK_LE) {
+            next_token(p);
+            struct AstNode* rhs = parse_additive_expr(p);
+            lhs = ast_new_binary_expr(op, lhs, rhs);
+        } else if (op == TK_GT) {
+            next_token(p);
+            struct AstNode* rhs = parse_additive_expr(p);
+            lhs = ast_new_binary_expr(TK_LT, rhs, lhs);
+        } else if (op == TK_GE) {
+            next_token(p);
+            struct AstNode* rhs = parse_additive_expr(p);
+            lhs = ast_new_binary_expr(TK_LE, rhs, lhs);
+        } else {
+            break;
+        }
+    }
+    return lhs;
+}
+
+// equality-expr = relational-expr ( ("==" | "!=") relational-expr )*
+struct AstNode* parse_equality_expr(struct Parser* p) {
+    struct AstNode* lhs = parse_relational_expr(p);
+    while (1) {
+        int op = peek_token(p)->kind;
+        if (op == TK_EQ || op == TK_NE) {
+            next_token(p);
+            struct AstNode* rhs = parse_relational_expr(p);
+            lhs = ast_new_binary_expr(op, lhs, rhs);
+        } else {
+            break;
+        }
+    }
+    return lhs;
+}
+
+// assignment-expr = equality-expr ( "=" equality-expr )*
+struct AstNode* parse_assignment_expr(struct Parser *p) {
+    struct AstNode* lhs = parse_equality_expr(p);
+    while (1) {
+        int op = peek_token(p)->kind;
+        if (op == TK_ASSIGN) {
+            next_token(p);
+            struct AstNode* rhs = parse_equality_expr(p);
+            lhs = ast_new_assign_expr(op, lhs, rhs);
+        } else {
+            break;
+        }
+    }
+    return lhs;
+}
+
+// expr = assignment-expr
+struct AstNode* parse_expr(struct Parser* p) {
+    return parse_assignment_expr(p);
+}
+
+// return-stmt = "return" expr ";"
+struct AstNode* parse_return_stmt(struct Parser* p) {
+    expect(p, TK_K_RETURN);
+    struct AstNode* expr = parse_expr(p);
+    expect(p, TK_SEMICOLON);
+
+    struct AstNode* ret = ast_new(AST_RETURN_STMT);
+    ret->node_expr = expr;
+    return ret;
+}
+
+// var-decl = "int" ident ";"
+struct AstNode* parse_var_decl(struct Parser* p) {
+    struct Token* t = peek_token(p);
+    if (t->kind == TK_K_INT) {
+        next_token(p);
+        char* name = parse_ident(p);
+        struct AstNode* decl = ast_new(AST_VAR_DECL);
+        expect(p, TK_SEMICOLON);
+        decl->name = name;
+
+        if (find_lvar(p, name) != -1) {
+            char* buf = calloc(1024, sizeof(char));
+            sprintf(buf, "parse_var_decl: %s redeclared", name);
+            fatal_error(buf);
+        }
+        p->lvars[p->n_lvars] = name;
+        p->n_lvars = p->n_lvars + 1;
+
+        return decl;
+    } else {
+        fatal_error("parse_var_decl: unknown type");
+    }
+}
+
+// expr-stmt = expr ";"
+struct AstNode* parse_expr_stmt(struct Parser* p) {
+    struct AstNode* e = parse_expr(p);
+    expect(p, TK_SEMICOLON);
+    struct AstNode* stmt = ast_new(AST_EXPR_STMT);
+    stmt->node_expr = e;
+    return stmt;
+}
+
+// stmt = return-stmt | var-decl | expr-stmt
+struct AstNode* parse_stmt(struct Parser* p) {
+    struct Token* t = peek_token(p);
+    if (t->kind == TK_K_RETURN) {
+        return parse_return_stmt(p);
+    } else if (t->kind == TK_K_INT) {
+        return parse_var_decl(p);
+    } else {
+        return parse_expr_stmt(p);
+    }
+}
+
+// block-stmt = "{" stmt* "}"
+struct AstNode* parse_block_stmt(struct Parser* p) {
+    struct AstNode* list = ast_new_list(AST_BLOCK);
+    expect(p, TK_BRACE_L);
+    while (peek_token(p)->kind != TK_BRACE_R) {
+        struct AstNode* stmt = parse_stmt(p);
+        list->node_last->node_next = stmt;
+        list->node_last = stmt;
+    }
+    expect(p, TK_BRACE_R);
+    return list;
+}
+
+void enter_func(struct Parser* p) {
+    p->lvars = calloc(32, sizeof(struct Token*));
+    p->n_lvars = 0;
+}
+
+// func-decl-or-def = "int" ident "(" ")" block-stmt
+struct AstNode* parse_func_decl_or_def(struct Parser* p) {
+    struct Token* t = peek_token(p);
+    if (t->kind == TK_K_INT) {
+        next_token(p);
+        enter_func(p);
+        char* name = parse_ident(p);
+        expect(p, TK_PAREN_L);
+        expect(p, TK_PAREN_R);
+        struct AstNode* body = parse_block_stmt(p);
+        struct AstNode* func = ast_new(AST_FUNC_DEF);
+        func->name = name;
+        func->node_body = body;
+        return func;
+    } else {
+        fatal_error("parse_func_decl_or_def: expect type");
+    }
+}
+
+// toplevel = func-decl-or-def
+struct AstNode* parse_toplevel(struct Parser* p) {
+    return parse_func_decl_or_def(p);
+}
+
+// program = toplevel*
+struct Program* parse(struct Token* tokens) {
+    struct Parser* p = parser_new(tokens);
+    struct AstNode* list = ast_new_list(AST_PROGRAM);
+    while (eof(p)) {
+        struct AstNode* n = parse_toplevel(p);
+        if (n->kind != AST_FUNC_DEF) {
+            continue;
+        }
+        list->node_last->node_next = n;
+        list->node_last = n;
+    }
+    struct Program* prog = calloc(1, sizeof(struct Program));
+    prog->funcs = list;
+    return prog;
+}
+
+#define GEN_LVAL 0
+#define GEN_RVAL 1
+
+struct CodeGen {
+};
+
+struct CodeGen* codegen_new() {
+    struct CodeGen* g = calloc(1, sizeof(struct CodeGen));
+    return g;
+}
+
+void assert_ast_kind(struct AstNode* ast, int kind) {
+    if (ast->kind != kind) {
+        char* buf = calloc(1024, sizeof(char));
+        sprintf(buf, "invalid ast kind: expected %d, but got %d", kind, ast->kind);
+        fatal_error(buf);
+    }
+}
+
+void gen_expr(struct CodeGen* g, struct AstNode* ast, int gen_mode);
+void gen_stmt(struct CodeGen* g, struct AstNode* ast);
+
+void gen_func_prologue(struct CodeGen* g, struct AstNode* ast) {
+    printf("  # gen_func_prologue\n");
+    printf("  push rbp\n");
+    printf("  mov rbp, rsp\n");
+    printf("  sub rsp, 16\n");
+}
+
+void gen_func_epilogue(struct CodeGen* g, struct AstNode* ast) {
+    printf("  # gen_func_epilogue\n");
+    printf("  mov rsp, rbp\n");
+    printf("  pop rbp\n");
+    printf("  ret\n");
+}
+
+void gen_int_expr(struct CodeGen* g, struct AstNode* ast) {
+    assert_ast_kind(ast, AST_INT_EXPR);
+    printf("  # gen_int_expr\n");
+
+    printf("  push %d\n", ast->node_int_value);
+}
+
+void gen_binary_expr(struct CodeGen* g, struct AstNode* ast) {
+    assert_ast_kind(ast, AST_BINARY_EXPR);
+    printf("  # gen_binary_expr\n");
+
+    gen_expr(g, ast->node_lhs, GEN_RVAL);
+    gen_expr(g, ast->node_rhs, GEN_RVAL);
+    printf("  pop rdi\n");
+    printf("  pop rax\n");
+    if (ast->node_op == TK_PLUS) {
+        printf("  add rax, rdi\n");
+    } else if (ast->node_op == TK_MINUS) {
+        printf("  sub rax, rdi\n");
+    } else if (ast->node_op == TK_STAR) {
+        printf("  imul rax, rdi\n");
+    } else if (ast->node_op == TK_SLASH) {
+        printf("  cqo\n");
+        printf("  idiv rdi\n");
+    } else if (ast->node_op == TK_PERCENT) {
+        printf("  cqo\n");
+        printf("  idiv rdi\n");
+        printf("  mov rax, rdx\n");
+    } else if (ast->node_op == TK_EQ) {
+        printf("  cmp rax, rdi\n");
+        printf("  sete al\n");
+        printf("  movzb rax, al\n");
+    } else if (ast->node_op == TK_NE) {
+        printf("  cmp rax, rdi\n");
+        printf("  setne al\n");
+        printf("  movzb rax, al\n");
+    } else if (ast->node_op == TK_LT) {
+        printf("  cmp rax, rdi\n");
+        printf("  setl al\n");
+        printf("  movzb rax, al\n");
+    } else if (ast->node_op == TK_LE) {
+        printf("  cmp rax, rdi\n");
+        printf("  setle al\n");
+        printf("  movzb rax, al\n");
+    } else {
+        fatal_error("gen_binary_expr: unknown op");
+    }
+    printf("  push rax\n");
+}
+
+void gen_assign_expr(struct CodeGen* g, struct AstNode* ast) {
+    assert_ast_kind(ast, AST_ASSIGN_EXPR);
+    printf("  # gen_assign_expr\n");
+
+    gen_expr(g, ast->node_lhs, GEN_LVAL);
+    gen_expr(g, ast->node_rhs, GEN_RVAL);
+    printf("  pop rdi\n");
+    printf("  pop rax\n");
+    if (ast->node_op == TK_ASSIGN) {
+        printf("  mov [rax], rdi\n");
+        printf("  push rdi\n");
+    } else {
+        todo();
+    }
+}
+
+void gen_lvar(struct CodeGen* g, struct AstNode* ast, int gen_mode) {
+    assert_ast_kind(ast, AST_LVAR);
+    printf("  # gen_lvar\n");
+
+    int offset = 8 + ast->node_idx * 8;
+    printf("  mov rax, rbp\n");
+    printf("  sub rax, %d\n", offset);
+    printf("  push rax\n");
+    if (gen_mode == GEN_RVAL) {
+        printf("  pop rax\n");
+        printf("  push [rax]\n");
+    }
+}
+
+void gen_expr(struct CodeGen* g, struct AstNode* ast, int gen_mode) {
+    if (ast->kind == AST_INT_EXPR) {
+        gen_int_expr(g, ast);
+    } else if (ast->kind == AST_BINARY_EXPR) {
+        gen_binary_expr(g, ast);
+    } else if (ast->kind == AST_ASSIGN_EXPR) {
+        gen_assign_expr(g, ast);
+    } else if (ast->kind == AST_LVAR) {
+        gen_lvar(g, ast, gen_mode);
+    } else {
+        fatal_error("gen_expr: unknown expr");
+    }
+}
+
+void gen_return_stmt(struct CodeGen* g, struct AstNode* ast) {
+    assert_ast_kind(ast, AST_RETURN_STMT);
+    printf("  # gen_return_stmt\n");
+
+    gen_expr(g, ast->node_expr, GEN_RVAL);
+    printf("  pop rax\n");
+    gen_func_epilogue(g, ast);
+}
+
+void gen_expr_stmt(struct CodeGen* g, struct AstNode* ast) {
+    gen_expr(g, ast->node_expr, GEN_RVAL);
+    printf("  pop rax\n");
+}
+
+void gen_var_decl(struct CodeGen* g, struct AstNode* ast) {
+}
+
+void gen_block_stmt(struct CodeGen* g, struct AstNode* ast) {
+    assert_ast_kind(ast, AST_BLOCK);
+    struct AstNode* stmt = ast->node_next;
+    while (stmt) {
+        gen_stmt(g, stmt);
+        stmt = stmt->node_next;
+    }
+}
+
+void gen_stmt(struct CodeGen* g, struct AstNode* ast) {
+    if (ast->kind == AST_BLOCK) {
+        gen_block_stmt(g, ast);
+    } else if (ast->kind == AST_RETURN_STMT) {
+        gen_return_stmt(g, ast);
+    } else if (ast->kind == AST_EXPR_STMT) {
+        gen_expr_stmt(g, ast);
+    } else if (ast->kind == AST_VAR_DECL) {
+        gen_var_decl(g, ast);
+    } else {
+        char* buf = calloc(1024, sizeof(char));
+        sprintf(buf, "gen_stmt: expected statement ast, but got %d", ast->kind);
+        fatal_error(buf);
+    }
+}
+
+void gen_func(struct CodeGen* g, struct AstNode* ast) {
+    assert_ast_kind(ast, AST_FUNC_DEF);
+    printf(".globl %s\n", ast->name);
+    printf("%s:\n", ast->name);
+    gen_func_prologue(g, ast);
+    gen_stmt(g, ast->node_body);
+    gen_func_epilogue(g, ast);
+}
+
+void gen(struct Program* prog) {
+    printf(".intel_syntax noprefix\n\n");
+    struct CodeGen* g = codegen_new();
+    assert_ast_kind(prog->funcs, AST_PROGRAM);
+    gen_func(g, prog->funcs->node_next);
+}
+
+int main() {
+    char* source = read_all();
+    struct Token* tokens = tokenize(source);
+    struct Program* prog = parse(tokens);
+    gen(prog);
+    return 0;
+}

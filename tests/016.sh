@@ -1,15 +1,50 @@
 set -e
 
-bash ../../test_exit_code.sh 89 <<'EOF'
-int fib(int n) {
-    if (n <= 1) {
-        return 1;
-    } else {
-        return fib(n - 1) + fib(n - 2);
-    }
-}
+cat <<'EOF' > expected
+42 42
+EOF
+bash ../../test_diff.sh <<'EOF'
+int printf();
 
 int main() {
-    return fib(10);
+    int x;
+    int* y;
+    y = &x;
+    *y = 42;
+    printf("%d %d\n", x, *y);
+    return 0;
+}
+EOF
+
+cat <<'EOF' > expected
+EOF
+bash ../../test_diff.sh <<'EOF'
+int printf();
+
+int main() {
+    char c;
+    int i;
+    long l;
+    c = 42;
+    i = 42*2;
+    l = 42*3;
+
+    char* cp1;
+    char* cp2;
+    int* ip1;
+    int* ip2;
+    long* lp1;
+    long* lp2;
+
+    cp1 = &c;
+    cp2 = &c + 3;
+
+    ip1 = &i;
+    ip2 = &i + 3;
+
+    lp1 = &l;
+    lp2 = &l + 3;
+
+    return 0;
 }
 EOF

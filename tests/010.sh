@@ -1,21 +1,14 @@
 set -e
 
-bash ../../test_exit_code.sh 12 <<'EOF'
+bash ../../test_exit_code.sh 45 <<'EOF'
 int main() {
-    if (1) {
-        return 12;
-    } else {
-        return 34;
+    int i;
+    int ret;
+    i = 0;
+    ret = 0;
+    for (i = 0; i < 10; i = i + 1) {
+        ret = ret + i;
     }
-}
-EOF
-
-bash ../../test_exit_code.sh 34 <<'EOF'
-int main() {
-    if (1 + 1 != 2) {
-        return 12;
-    } else {
-        return 34;
-    }
+    return ret;
 }
 EOF
